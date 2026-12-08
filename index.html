@@ -6571,7 +6571,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     </div>
     <div class="sSec" id="lookExtras"><div class="sSecT">theme extras</div></div>
     <div class="sSec" id="eggSec"><div class="sSecT">easter eggs</div>
-    <details class="sAdv" id="advEggs"><summary>Easter egg frequency &amp; triggers (2)</summary>
+    <details class="sAdv" id="advEggs"><summary>Easter egg frequency &amp; triggers (3)</summary>
     <div class="mpRow"><span>frequency</span>
       <select id="modEggs" title="how often the themes' hidden gags show up on their own or how fast the bonus meter charges: off = never; rare = slower; normal = default (multiple times per song); lots = faster charge and higher odds; constant = rapid fire, for showing friends. Note: phones use lite (phone) above unless turned off"><option value="off">off</option><option value="rare">rare</option><option value="normal" selected>normal</option><option value="lots">lots</option><option value="constant">constant (show friends)</option></select>
       <span class="sHelp">Scales bonus meter fill speed and random gag odds. Turning off lite (phone) enables full scenery &amp; eggs on mobile.</span></div>
@@ -6579,6 +6579,9 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <select id="modEggMode" title="eggs by meter: play well (or autoplay) to fill a gauge beside the notes, each mark fires an egg and the meter refills on longer songs (practice/unranked runs use chance). eggs on their own: random theme timing only. off: disabled">
         <option value="meter">eggs by meter</option><option value="own">eggs on their own</option><option value="off">off</option></select>
       <span class="sHelp">By meter: combos charge the bonus gauge in play and autoplay, refilling through the song. On their own: random theme triggers.</span></div>
+    <label class="mpRow"><span>show egg names</span>
+      <input type="checkbox" id="modEggNames" checked title="show the pop-up alert naming each easter egg when it triggers; turn off so eggs play without the alert">
+      <span class="sHelp">Shows a small pop-up naming each egg when it fires. Turn off so eggs just play without the alert.</span></label>
     </details>
     </div>
   </div>
@@ -8799,7 +8802,7 @@ const LYRIC_STYLES = ["auto", "kinetic", "cyber", "graffiti", "fighter", "sakura
 const LYRIC_POSITIONS = ["auto", "left", "right"];
 const LYRIC_SIZES = ["compact", "normal", "large"];
 const mods = { speedMode: "C", turn: "off", appear: "visible", react: true, offset: 0, shuffleSeed: 1, noMines: false, volume: 1,
-               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "palette", judgeFx: "stepgen", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "palette", noteStyle: "sheen", holdStyle: "palette", mineStyle: "palette", laneFilter: "darker",
+               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "palette", judgeFx: "stepgen", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, eggNames: true, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "palette", noteStyle: "sheen", holdStyle: "palette", mineStyle: "palette", laneFilter: "darker",
                reduceFlash: false, hitFx: "full", booster: true, rulesKb: "j4", notes: "theme", mileLenient: "forgiving", mugenThemeArt: true, lifeMotif: "auto",
                jumpLinks: "auto",   // jump links (21): auto = in every layout beyond the column, always, off
                measureLines: "all", // beat / measure guides (21): all, numbered measures only, off
@@ -14140,6 +14143,7 @@ function modsSyncUi() {
   $("modFps").value = String(mods.fps || 0);
   $("modFpsShow").checked = mods.showFps !== false;
   $("modCredits").checked = mods.showCredits !== false;
+  if ($("modEggNames")) $("modEggNames").checked = mods.eggNames !== false;
   if ($("modLyrics")) $("modLyrics").checked = mods.lyrics !== false;
   if ($("modLyricStyle")) $("modLyricStyle").value = LYRIC_STYLES.includes(mods.lyricStyle) ? mods.lyricStyle : "auto";
   if ($("modLyricPos")) $("modLyricPos").value = LYRIC_POSITIONS.includes(mods.lyricPos) ? mods.lyricPos : "auto";
@@ -23328,7 +23332,10 @@ const EGG_METER_SPACE = { off: 99, rare: 5, normal: 3, lots: 2, constant: 1.2 };
 const EGG_HOW = {};   // theme id -> () => a line: how its eggs show up on their own (the cheat panel's group header; 86 the disassembler)
 function eggGuest() { return !!(document.body && document.body.classList.contains("guest")); }
 function eggLevel() { let v = null; try { v = (eggGuest() ? sessionStorage : localStorage).getItem(EGG_KEY); } catch (e) {} return EGG_LEVELS.includes(v) ? v : "normal"; }
-function eggSync() { const s = document.getElementById("modEggs"); if (s && s.value !== eggLevel()) s.value = eggLevel(); }
+function eggSync() {
+  const s = document.getElementById("modEggs"); if (s && s.value !== eggLevel()) s.value = eggLevel();
+  const n = document.getElementById("modEggNames"); if (n) n.checked = mods.eggNames !== false;
+}
 function eggLevelSet(v) { if (!EGG_LEVELS.includes(v)) return false; try { (eggGuest() ? sessionStorage : localStorage).setItem(EGG_KEY, v); } catch (e) {} eggSync(); return true; }
 function eggOdds(p, table) {
   if (eggMeterMode() === "off") return 0;   // R-0108: off = no eggs at all; meter and own keep these (B) rolls as on e01bf54
@@ -23336,7 +23343,17 @@ function eggOdds(p, table) {
   const L = eggLevel(); if (table && typeof table[L] === "number") return table[L];
   p = +p || 0; return L === "off" || p <= 0 ? 0 : Math.min(1, p * EGG_MULT[L]);
 }
-(function eggUi() { const s = document.getElementById("modEggs"); if (!s) return; eggSync(); s.addEventListener("change", () => eggLevelSet(s.value)); })();
+(function eggUi() {
+  const s = document.getElementById("modEggs");
+  const n = document.getElementById("modEggNames");
+  eggSync();
+  if (s) s.addEventListener("change", () => eggLevelSet(s.value));
+  if (n) n.addEventListener("change", () => {
+    mods.eggNames = n.checked;
+    modsSave();
+    if (!mods.eggNames) eggToastClear();
+  });
+})();
 /* ---- egg meter (R-0108, PROTOTYPE; D 2026-11-10): eggs earned by play instead of firing on their own ----
  * "a meter that builds and as it builds it triggers an egg ... rewarding combos and it resets each song ... if you miss
  * it goes down too ... you have to refill, something that feels good for both keyboarders and pad players".
@@ -23407,6 +23424,12 @@ function eggToastClear() {
 if (typeof onPaletteSwap === "function") onPaletteSwap(() => eggToastClear());
 function eggToastShow(text) {
   if (liteOn()) return;
+  const gEl = eggGauge.el;
+  if (gEl && !mods.reduceFlash) {
+    gEl.classList.add("eggPop");
+    setTimeout(() => gEl.classList.remove("eggPop"), 700);
+  }
+  if (mods.eggNames === false) return;
   let el = _egToastState.el || document.getElementById("egToast");
   if (!el && document.body) {
     el = document.createElement("div"); el.id = "egToast"; el.setAttribute("role", "status");
@@ -23419,11 +23442,6 @@ function eggToastShow(text) {
   el.textContent = "\u2726 " + String(text || "BONUS FX");
   el.hidden = false;
   requestAnimationFrame(() => el.classList.add("on"));
-  const gEl = eggGauge.el;
-  if (gEl && !mods.reduceFlash) {
-    gEl.classList.add("eggPop");
-    setTimeout(() => gEl.classList.remove("eggPop"), 700);
-  }
   _egToastState.hideT = setTimeout(() => {
     el.classList.remove("on");
     _egToastState.offT = setTimeout(() => { el.hidden = true; }, 260);
@@ -58248,6 +58266,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     modLite: "mobile phone battery performance full magic",
     modEggs: "easter eggs bonus meter gag",
     modEggMode: "easter egg mode meter own",
+    modEggNames: "easter egg names alert toast popup hide silent",
     vol: "sound audio volume loud quiet mute gain",
     tickBox: "sound audio metronome click tick beat sync assist",
     modUiSfx: "sound audio theme menu sfx",
