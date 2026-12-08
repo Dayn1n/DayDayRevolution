@@ -5121,6 +5121,12 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     background: rgba(255, 255, 255, 0.16) !important;
     border-color: rgba(255, 255, 255, 0.28) !important;
   }
+  #songPicker .spHeadBtn.spAddBtn {
+    background: color-mix(in srgb, var(--accent) 26%, rgba(255, 255, 255, 0.10)) !important;
+    border-color: color-mix(in srgb, var(--accent) 55%, rgba(255, 255, 255, 0.25)) !important;
+    color: #fff !important;
+    font-weight: 600 !important;
+  }
   #songPicker .spHeadBtn.spClose {
     width: 34px;
     padding: 0;
@@ -6627,15 +6633,14 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
 
   <div id="toolsPanel" class="setupPage" data-page="tools" data-title="Tools &amp; Backup" hidden>
     <div class="sSec" id="filesSec"><div class="sSecT">play from disk</div>
-    <div class="mpRow"><span>files</span>
-      <span class="filebtn"><button>Open files…</button>
-        <input type="file" id="fileInput" multiple
-               accept=".sm,.ssc,.chart,.ini,.lrc,.ogg,.opus,.mp3,.wav,.flac,.m4a,audio/*"></span>
-      <span class="sHelp">Pick a .sm / .ssc or Clone Hero .chart file together with its audio (and optional song.ini).</span></div>
-    <div class="mpRow"><span>folder</span>
+    <div class="mpRow"><span>files / .zip</span>
+      <span class="filebtn"><button>+ Add Songs (.zip / files)…</button>
+        <input type="file" id="fileInput" multiple></span>
+      <span class="sHelp">Best on Android, iPhone &amp; desktop: pick a .zip song/pack, or select .sm / .ssc / Clone Hero .chart + audio files together. Added songs appear in your Songs library.</span></div>
+    <div class="mpRow"><span>folder (PC)</span>
       <span class="filebtn"><button>Open folder…</button>
         <input type="file" id="dirInput" webkitdirectory></span>
-      <span class="sHelp">Pick a whole song folder. Dropping it on the window works too.</span></div>
+      <span class="sHelp">Desktop browsers: pick a whole song or pack folder (dragging a folder or .zip onto the window works too).</span></div>
     </div>
     <div class="sSec" id="makeSec"><div class="sSecT">make charts</div>
     <div class="mpRow"><span>generate a chart</span>
@@ -6783,8 +6788,9 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   </div>
   </div>
   <div class="libGrp" data-grp="create">
-  <div class="libLbl">create</div>
+  <div class="libLbl">add &amp; create</div>
   <div class="libRow">
+  <button id="libAddBtn" type="button" title="Add a .zip song/pack (best on Android &amp; iPhone) or select chart + audio files">+ add songs (.zip / files)</button>
   <button id="libGenBtn" aria-controls="genPanel" aria-expanded="false" title="generate a chart from an audio/video file or URL (or just drop one anywhere)">✦ generate</button>
   <button id="libRegenBtn" hidden aria-controls="regenPanel" aria-expanded="false" title="regenerate the loaded song with the current models, at the ratings you set in the Generate panel (new copy; the original stays)">↻ regen</button>
   <span class="filebtn" id="newSongWrap" hidden title="new song from an audio file: a song folder under generated/ with an empty chart, opened in the editor"><button tabindex="-1">+ new song</button>
@@ -6918,8 +6924,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
         <div class="qsActions">
           <button id="qsPlayBtn" type="button" class="primary" hidden>&#9654; Play Now</button>
           <button id="qsBrowseBtn" type="button">Browse Songs</button>
-          <button id="qsLocalBtn" type="button" class="primary" hidden>Open Song Folder</button>
-          <button id="qsFilesBtn" type="button" hidden>Open Chart + Audio</button>
+          <button id="qsFilesBtn" type="button" hidden>+ Add Songs (.zip / files)</button>
+          <button id="qsLocalBtn" type="button" hidden>Open Folder (PC)</button>
           <button id="qsGenBtn" type="button" class="qsSubtleBtn" hidden>+ Generate</button>
         </div>
         <div class="qsDivider"></div>
@@ -6969,7 +6975,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
         <div class="qsTitle qsTitleSm">How to play &amp; bring your own packs</div>
         <ul class="qsGuideList">
           <li><b>Play right away:</b> Hit <b>Play Now</b> or pick a demo chart in <b>Songs</b> to test scroll speed, timing, and themes.</li>
-          <li><b>Bring your own StepMania / Etterna / ITG or Clone Hero songs:</b> Drag &amp; drop any song folder (or click <b>Open Song Folder</b> / <b>Open Chart + Audio</b>). Supports <b>.sm</b>, <b>.ssc</b>, and Clone Hero <b>.chart</b> + <b>song.ini</b> (5-fret guitar/bass/keys auto-map cleanly to 4 lanes, 4-lane drums map 1:1, and multi-stem audio mixes automatically). Everything stays 100% local in your browser.</li>
+          <li><b>Bring your own StepMania / Etterna / ITG or Clone Hero songs:</b> Tap <b>Songs &rarr; + Add Songs</b> (or <b>Packs &rarr; + add songs</b>) anytime — even after you leave the intro. On <b>Android &amp; iPhone</b>, pick a <b>.zip</b> song or pack (mobile browsers don't support folder uploads) or select chart + audio files together. On desktop, dragging a folder or <b>.zip</b> onto the window also adds every song straight into <b>My Songs</b>. Everything stays 100% local in your browser.</li>
           <li><b>Controls:</b> Arrow keys, <b>WASD</b>, or <b>IJKL</b> — or plug in a USB dance pad / gamepad and bind it in <b>Setup &rarr; Controls</b>.</li>
           <li><b>Shortcuts:</b> <b>Space</b> play/pause &middot; <b>1&ndash;8</b> or <b>T</b> hot-swap themes mid-song &middot; <b>F2</b> songs &middot; <b>Esc</b> close menus.</li>
           <li><b>Visuals &amp; Saves:</b> Switch between <b>42 themes</b> and <b>MilkDrop</b> presets in <b>Setup &rarr; Look &amp; Backdrop</b>. Scores &amp; settings save locally (export backups under <b>Setup &rarr; Tools</b>).</li>
@@ -12798,23 +12804,230 @@ function isSimfileName(n) { return /\.(sm|ssc|chart)$/i.test(n); }
 function isAudioName(n) { return /\.(ogg|opus|mp3|wav|flac|m4a)$/i.test(n); }
 function isLyricsName(n) { return /\.lrc$/i.test(n); }
 function isSongIniName(n) { return /^song\.ini$/i.test(n); }
+function isZipName(n) { return /\.zip$/i.test(n); }
 const CH_STEM_RE = /^(song|guitar|rhythm|bass|drums(?:_[1-4])?|keys|vocals(?:_[12])?|crowd)\./i;
 
-async function routeFiles(files) {
+function isImportableMedia(n) {
+  return isSimfileName(n) || isAudioName(n) || isVideoName(n) || isLyricsName(n) || isSongIniName(n);
+}
+
+async function _inflateRawCapped(u8, maxBytes) {
+  if (typeof DecompressionStream !== "function") throw new Error("Browser does not support ZIP decompression");
+  const ds = new DecompressionStream("deflate-raw");
+  const w = ds.writable.getWriter();
+  w.write(u8); w.close();
+  const r = ds.readable.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await r.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) { try { r.cancel(); } catch (e) {} throw new Error("ZIP entry too large"); }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.byteLength; }
+  return out;
+}
+
+// Client-side ZIP reader (Stored + Deflate via native DecompressionStream).
+// Extracts only chart/audio/video/lyrics/ini files so big StepMania/Clone Hero packs stay fast & lean.
+async function unzipSongFiles(zipFile) {
+  const buf = await zipFile.arrayBuffer();
+  const u8 = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  const len = u8.byteLength;
+  if (len < 22) throw new Error("Invalid ZIP file");
+  const minPos = Math.max(0, len - 65557);
+  let eocd = -1;
+  for (let i = len - 22; i >= minPos; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("ZIP end-of-central-directory not found");
+  const totalEntries = dv.getUint16(eocd + 10, true);
+  const cdOffset = dv.getUint32(eocd + 16, true);
+  const zipStem = zipFile.name.replace(/\.zip$/i, "").trim() || "Imported";
+  const dec = new TextDecoder("utf-8");
+  const out = [];
+  let pos = cdOffset;
+  let totalOutBytes = 0;
+  const MAX_TOTAL_BYTES = 512 * 1024 * 1024;
+  const MAX_ENTRY_BYTES = 200 * 1024 * 1024;
+
+  for (let k = 0; k < totalEntries && pos + 46 <= len; k++) {
+    if (dv.getUint32(pos, true) !== 0x02014b50) break;
+    const method = dv.getUint16(pos + 10, true);
+    const compSize = dv.getUint32(pos + 20, true);
+    const uncompSize = dv.getUint32(pos + 24, true);
+    const nameLen = dv.getUint16(pos + 28, true);
+    const extraLen = dv.getUint16(pos + 30, true);
+    const commentLen = dv.getUint16(pos + 32, true);
+    const localOff = dv.getUint32(pos + 42, true);
+    const rawName = dec.decode(u8.subarray(pos + 46, pos + 46 + nameLen)).replace(/\\/g, "/");
+    pos += 46 + nameLen + extraLen + commentLen;
+    if (!rawName || rawName.endsWith("/") || /(^|\/)(__MACOSX|\._)/i.test(rawName)) continue;
+    const cleanRel = rawName.replace(/^\/+/, "");
+    const base = cleanRel.split("/").pop();
+    if (!base || base[0] === "." || !isImportableMedia(base)) continue;
+    if (uncompSize > MAX_ENTRY_BYTES || totalOutBytes + uncompSize > MAX_TOTAL_BYTES) continue;
+    if (localOff + 30 > len || dv.getUint32(localOff, true) !== 0x04034b50) continue;
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const dataEnd = dataStart + compSize;
+    if (dataEnd > len) continue;
+    const compSlice = u8.subarray(dataStart, dataEnd);
+    let bytes;
+    if (method === 0) {
+      bytes = compSlice.slice();
+    } else if (method === 8) {
+      bytes = await _inflateRawCapped(compSlice, MAX_ENTRY_BYTES);
+    } else {
+      continue;
+    }
+    totalOutBytes += bytes.byteLength;
+    const f = new File([bytes], base, { type: "application/octet-stream" });
+    f._relPath = zipStem + "/" + cleanRel;
+    out.push(f);
+  }
+  return out;
+}
+
+function _fileRelPath(f) {
+  return String((f && (f._relPath || f.webkitRelativePath)) || (f && f.name) || "").replace(/\\/g, "/").replace(/^\/+/, "");
+}
+
+function _simRank(n) { return /\.ssc$/i.test(n) ? 2 : (/\.sm$/i.test(n) ? 1 : 0); }
+
+async function _buildLocalEntryFromGroup(dirKey, groupFiles, packName) {
+  const sims = groupFiles.filter(f => isSimfileName(f.name)).sort((a, b) => _simRank(b.name) - _simRank(a.name));
+  if (!sims.length) return null;
+  const inis = groupFiles.filter(f => isSongIniName(f.name));
+  let iniMeta = null;
+  if (inis.length && typeof parseSongIni === "function") {
+    try { iniMeta = parseSongIni(await inis[0].text()); } catch (e) {}
+  }
+  let song;
+  try {
+    song = parseSimfile(await sims[0].text(), iniMeta);
+  } catch (e) {
+    return null;
+  }
+  if (!song || !song.charts || !song.charts.length) return null;
+  const auds = groupFiles.filter(f => isAudioName(f.name));
+  const nonPreview = auds.filter(f => !/^preview\./i.test(f.name));
+  const audPool = nonPreview.length ? nonPreview : auds;
+  let primaryAudio = audPool[0] || null;
+  if (song.music && audPool.length) {
+    const m = audPool.find(f => f.name.toLowerCase() === song.music.toLowerCase());
+    if (m) primaryAudio = m;
+  }
+  const folder = dirKey ? dirKey.split("/").pop() : (song.title || sims[0].name.replace(/\.[^.]+$/, ""));
+  const bpms = (song.bpms || []).map(b => b.val).filter(v => isFinite(v) && v > 0);
+  const bpm = bpms.length ? Math.round(bpms[0]) : 120;
+  const entry = {
+    title: song.title || folder || sims[0].name,
+    artist: song.artist || "",
+    folder,
+    sim: "local://" + packName + "/" + (dirKey || folder) + "/" + sims[0].name,
+    audio: primaryAudio ? URL.createObjectURL(primaryAudio) : null,
+    bpm,
+    sample_start: typeof song.sampleStart === "number" ? song.sampleStart : undefined,
+    sample_len: typeof song.sampleLength === "number" ? song.sampleLength : undefined,
+    charts: song.charts.map(c => ({
+      difficulty: c.difficulty,
+      meter: parseInt(c.meter, 10) || 1,
+      steps: (c.notes && c.notes.counts ? ((c.notes.counts["1"] || 0) + (c.notes.counts["2"] || 0) + (c.notes.counts["4"] || 0)) : 0),
+      charter: c.credit || song.credit || "",
+    })),
+    _pack: packName,
+    _localFiles: groupFiles,
+    mtime: Date.now() / 1000,
+  };
+  return entry;
+}
+
+async function routeFiles(files, opts) {
   const libVideoUrl = files._videoUrl; // set by loadLibrarySong (null = song has none)
+  const skipLibraryAdd = !!(opts && opts.skipLibraryAdd);
   files = [...files];
+
+  // Expand any .zip archives first (critical for Android & pack downloads!)
+  const zips = files.filter(f => isZipName(f.name));
+  if (zips.length && !skipLibraryAdd) {
+    const rest = files.filter(f => !isZipName(f.name));
+    ui.hAudio.classList.remove("haFile");
+    ui.hAudio.textContent = "unpacking .zip…";
+    ui.hAudio.style.color = "var(--dim)";
+    for (const z of zips) {
+      try {
+        const extracted = await unzipSongFiles(z);
+        rest.push(...extracted);
+      } catch (e) {
+        alert("Could not unpack " + z.name + ": " + e.message);
+      }
+    }
+    files = rest;
+    if (!files.length) {
+      ui.hAudio.textContent = "no chart files found in .zip";
+      ui.hAudio.style.color = "var(--warn)";
+      return;
+    }
+  }
+
+  // Group by directory to detect multi-song folders/zips AND register imported songs into My Songs
+  if (!skipLibraryAdd && typeof registerLocalLibraryPack === "function") {
+    const byDir = new Map();
+    for (const f of files) {
+      const rp = _fileRelPath(f);
+      const slash = rp.lastIndexOf("/");
+      const dir = slash >= 0 ? rp.slice(0, slash) : "";
+      let arr = byDir.get(dir);
+      if (!arr) { arr = []; byDir.set(dir, arr); }
+      arr.push(f);
+    }
+    const simDirs = [...byDir.entries()].filter(([, arr]) => arr.some(f => isSimfileName(f.name)));
+    if (simDirs.length) {
+      // Name the local pack cleanly from the root folder / zip name when available
+      let rootName = "";
+      if (zips.length === 1) rootName = zips[0].name.replace(/\.zip$/i, "").trim();
+      else {
+        const firstRel = _fileRelPath(simDirs[0][1][0]);
+        const segs = firstRel.split("/");
+        if (segs.length >= 2) rootName = segs[0];
+      }
+      const packName = (simDirs.length > 1 && rootName) ? ("My Songs · " + rootName) : "My Songs";
+      const entries = [];
+      for (const [dirKey, arr] of simDirs) {
+        const ent = await _buildLocalEntryFromGroup(dirKey, arr, packName);
+        if (ent) entries.push(ent);
+      }
+      if (entries.length) {
+        registerLocalLibraryPack(packName, entries);
+        const first = entries[0];
+        await routeFiles(first._localFiles, { skipLibraryAdd: true, libEntry: first });
+        if (entries.length > 1 && typeof songPicker === "object" && songPicker) {
+          songPicker.open({ pack: packName });
+        }
+        return;
+      }
+    }
+  }
+
   const sims = files.filter(f => isSimfileName(f.name));
   const inis = files.filter(f => isSongIniName(f.name));
   const auds = files.filter(f => isAudioName(f.name));
   const vids = files.filter(f => isVideoName(f.name));
   const lrcs = files.filter(f => isLyricsName(f.name));
   if (sims.length) {
-    app.libEntry = null; $("hudEdit").classList.remove("on");
+    app.libEntry = (opts && opts.libEntry) || null;
+    $("hudEdit").classList.remove("on");
     if (skinIsRandom()) { skin.pick = null; skinApply(); }   // a new stage per song
   }
   // prefer .ssc over .sm over .chart when multiple formats sit in the same drop
-  const simRank = n => /\.ssc$/i.test(n) ? 2 : (/\.sm$/i.test(n) ? 1 : 0);
-  sims.sort((a, b) => simRank(b.name) - simRank(a.name));
+  sims.sort((a, b) => _simRank(b.name) - _simRank(a.name));
   let iniMeta = null;
   if (inis.length && typeof parseSongIni === "function") {
     try { iniMeta = parseSongIni(await inis[0].text()); } catch (e) {}
@@ -12822,6 +13035,14 @@ async function routeFiles(files) {
   if (sims.length) {
     try {
       await loadSimfile(sims[0], iniMeta);
+      if (opts && typeof opts.chartIdx === "number" && opts.chartIdx >= 0 && app.song && app.song.charts[opts.chartIdx]) {
+        ui.chartSel.value = opts.chartIdx;
+        selectChart(opts.chartIdx);
+      }
+      if (opts && opts.libEntry) {
+        app.libEntry = opts.libEntry;
+        if (typeof miniCredits === "function") miniCredits();
+      }
     } catch (e) { alert("Failed to parse " + sims[0].name + ": " + e.message); }
   }
   if (lrcs.length) {
@@ -12872,6 +13093,11 @@ async function routeFiles(files) {
     else bgSetSongVideo(web ? URL.createObjectURL(web) : null, !!web);
   }
   refreshEnabled();
+  if (opts && opts.autoPlay && app.chart && !audio.pending) {
+    if (typeof closeSetup === "function") closeSetup();
+    audio.play();
+    setPlayBtn();
+  }
 }
 
 function loadSimfileText(text, fileName, iniMeta) {
@@ -12997,6 +13223,7 @@ function refreshEnabled() {
 /* ---- events ---- */
 ui.fileInput.addEventListener("change", e => { routeFiles(e.target.files); e.target.value = ""; });
 ui.dirInput.addEventListener("change", e => { routeFiles(e.target.files); e.target.value = ""; });
+if ($("libAddBtn")) $("libAddBtn").addEventListener("click", () => ui.fileInput.click());
 ui.chartSel.addEventListener("change", e => selectChart(+e.target.value));
 /* theme sounds (easter egg): a theme whose files sit in skins/_sfx/<id>/
    gets menu sounds while it is on screen; every other theme is silent.
@@ -14222,7 +14449,7 @@ window.addEventListener("drop", async e => {
   if (!files.length) for (const f of e.dataTransfer.files) files.push(f);
   // served player: dropping bare audio/video means "make me a chart" (a
   // simfile/folder drop still routes to play). Standalone keeps the old path.
-  const hasSim = files.some(f => isSimfileName(f.name));
+  const hasSim = files.some(f => isSimfileName(f.name) || (typeof isZipName === "function" && isZipName(f.name)));
   const media = files.filter(f => isAudioName(f.name) || isVideoName(f.name));
   if (document.body.classList.contains("hasLibrary") && !document.body.classList.contains("demo") && !hasSim && media.length) {
     genOpen();
@@ -14238,7 +14465,10 @@ function walkDir(dirEntry, out) {
     const readBatch = () => reader.readEntries(async entries => {
       if (!entries.length) return res();
       for (const en of entries) {
-        if (en.isFile) await new Promise(r => en.file(f => { out.push(f); r(); }, r));
+        if (en.isFile) await new Promise(r => en.file(f => {
+          if (en.fullPath) f._relPath = en.fullPath.replace(/^\/+/, "");
+          out.push(f); r();
+        }, r));
         else if (en.isDirectory) await walkDir(en, out);
       }
       readBatch(); // directories deliver entries in batches
@@ -14333,7 +14563,7 @@ function prefetchSim(s) {
   return p;
 }
 function prefetchSong(s, opts) {
-  if (!s || !s.sim) return;
+  if (!s || !s.sim || s._localFiles) return;
   if (Array.isArray(s.charts) && !s.charts.length) return;
   prefetchSim(s);
   if (s.lyrics && !lrcCache.has(s.lyrics)) {
@@ -14641,6 +14871,22 @@ async function loadLibrarySong(s, el, o) {   // o.quiet: a failed load returns w
     return;
   }
   if (!edConfirmDiscard()) return;
+  if (s && Array.isArray(s._localFiles)) {
+    if (el) {
+      if (libSelEl) libSelEl.classList.remove("sel");
+      (libSelEl = el).classList.add("sel");
+    }
+    recordRecentSim(s.sim);
+    await routeFiles(s._localFiles, {
+      skipLibraryAdd: true,
+      libEntry: s,
+      libEl: el,
+      chartIdx: o && typeof o.chartIdx === "number" ? o.chartIdx : undefined,
+      autoPlay: !!(o && o.autoPlay),
+    });
+    if (typeof swipeSync === "function") swipeSync();
+    return;
+  }
   if (libLoadAbort) { try { libLoadAbort.abort(); } catch (e) {} }
   const ac = new AbortController();
   libLoadAbort = ac;
@@ -15373,6 +15619,26 @@ function insertFavBlock(open) {
 }
 
 let libHasBuilt = false;
+
+function registerLocalLibraryPack(packName, entries) {
+  if (!Array.isArray(entries) || !entries.length) return;
+  const packs = Array.isArray(libAllPacks) ? [...libAllPacks] : [];
+  let target = packs.find(p => p && p.pack === packName);
+  if (!target) {
+    target = { pack: packName, songs: [], _local: true };
+    packs.unshift(target);
+  }
+  const bySim = new Map((target.songs || []).map(s => [s.sim, s]));
+  for (const e of entries) {
+    e._pack = packName;
+    bySim.set(e.sim, e);
+  }
+  target.songs = [...bySim.values()];
+  buildLibrary(packs);
+  if (typeof songPicker === "object" && songPicker && typeof songPicker.refresh === "function") {
+    songPicker.refresh();
+  }
+}
 
 function buildLibrary(packs) {
   // pad and keyboard packs in one list; the "show" filter hides rows (libMatcher)
@@ -57266,19 +57532,23 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     const total = (typeof libAllPacks !== "undefined" && Array.isArray(libAllPacks))
       ? libAllPacks.reduce((acc, p) => acc + ((p && p.songs && p.songs.length) || 0), 0) : 0;
     const isStatic = !!(window.SG_STATIC || document.body.classList.contains("staticMode"));
+    const isTouch = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "")
+      || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     const localOnly = isStatic && total === 0;
     const locBtn = qs("qsLocalBtn"), filesBtn = qs("qsFilesBtn"), browseBtn = qs("qsBrowseBtn");
-    if (locBtn) {
-      locBtn.hidden = !isStatic;
-      locBtn.classList.toggle("primary", localOnly);
+    if (filesBtn) {
+      filesBtn.hidden = !isStatic;
+      filesBtn.classList.toggle("primary", localOnly);
     }
-    if (filesBtn) filesBtn.hidden = !localOnly;
+    if (locBtn) {
+      locBtn.hidden = !isStatic || isTouch;
+    }
     if (browseBtn) browseBtn.hidden = localOnly;
     const subEl = document.querySelector("#qsCard .qsSub");
     if (subEl && isStatic) {
       subEl.textContent = total > 0
-        ? "Play the built-in original tracks now, or drop your own StepMania / Etterna pack folder straight into the browser."
-        : "Drop a StepMania pack folder or .sm/.ssc + audio files — plays 100% locally in your browser.";
+        ? "Play the built-in tracks now, or tap + Add Songs (.zip / files) to load StepMania, ITG, or Clone Hero songs into your library."
+        : "Pick a .zip pack or chart + audio files — plays 100% locally in your browser.";
     }
     const meta = qs("qsCountMeta");
     if (meta) {
@@ -59293,6 +59563,23 @@ themeEvents.provide((id, def) => {
         if (row && row.scrollIntoView) row.scrollIntoView({ block: "center", behavior: "smooth" });
       }
     });
+    const addBtn = el("button", "spHeadBtn spAddBtn", "+ Add Songs");
+    addBtn.type = "button";
+    addBtn.title = "Add a .zip song/pack (best on Android & iPhone) or pick chart + audio files";
+    addBtn.addEventListener("click", () => {
+      const f = document.getElementById("fileInput");
+      if (f) f.click();
+    });
+    const isMobileTouch = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "")
+      || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    const folderBtn = el("button", "spHeadBtn spFolderBtn", "Folder");
+    folderBtn.type = "button";
+    folderBtn.title = "Add a whole song or pack folder from disk (desktop)";
+    folderBtn.hidden = isMobileTouch;
+    folderBtn.addEventListener("click", () => {
+      const d = document.getElementById("dirInput");
+      if (d) d.click();
+    });
     const genBtn = el("button", "spHeadBtn spGenBtn", "+ Generate");
     genBtn.type = "button";
     genBtn.addEventListener("click", () => {
@@ -59304,7 +59591,7 @@ themeEvents.provide((id, def) => {
     closeBtn.title = "Close (Esc)";
     closeBtn.setAttribute("aria-label", "Close song browser");
     closeBtn.addEventListener("click", close);
-    headBtns.append(randBtn, ui.pvToggle, genBtn, closeBtn);
+    headBtns.append(addBtn, folderBtn, randBtn, ui.pvToggle, genBtn, closeBtn);
     head.append(titleBox, headBtns);
 
     // Filter toolbar
@@ -59450,6 +59737,11 @@ themeEvents.provide((id, def) => {
     close,
     toggle,
     stopPreview,
+    refresh: () => {
+      if (!ui.built) return;
+      rebuildPackSelect();
+      if (st.open) refreshList(true);
+    },
     isOpen: () => st.open,
     handleKey: e => {
       if (!st.open) return false;

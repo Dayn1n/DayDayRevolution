@@ -14,9 +14,10 @@ Open the site and click **Play Now** (or open the **Songs** tab) to play two 100
 - **Daylight Drift** (`124 BPM` — Easy 3, Medium 6, Hard 9)
 
 ### 2. Bring Your Own StepMania / Etterna / ITG or Clone Hero Songs
-Everything runs **100% locally in your browser** — your songs never get uploaded anywhere:
-- **Song folder:** Click **Open Song Folder** (or drag and drop a song folder anywhere onto the window).
-- **Single chart + audio:** Click **Open Chart + Audio** (or drop a `.sm`, `.ssc`, or Clone Hero `.chart` file together with its audio — `.ogg`, `.opus`, `.mp3`, `.wav`, `.flac`, `.m4a` — plus optional `song.ini` and `.mp4` background video).
+Everything runs **100% locally in your browser** — your songs never get uploaded anywhere, and every song you add appears in your **Songs** & **Packs** library under **My Songs**:
+- **Android & iPhone (best method):** Tap **Songs → + Add Songs** (or **Packs → + add songs**) anytime and pick a **`.zip`** song or pack (mobile browsers don't support folder uploads), or multi-select chart + audio files together.
+- **Desktop:** Click **Songs → + Add Songs** / **Folder**, or drag and drop any song folder, multi-song pack folder, or **`.zip`** archive directly onto the window.
+- **Supported formats:** `.sm`, `.ssc`, and Clone Hero `.chart` + `song.ini` with `.ogg`, `.opus`, `.mp3`, `.wav`, `.flac`, or `.m4a` audio (plus optional `.lrc` lyrics and `.mp4`/`.webm` background video).
 - **Clone Hero support details:**
   - Parses `.chart` `[Song]`, `[SyncTrack]` BPM changes, `song.ini` metadata/delay, and sustains (clamped cleanly to holds).
   - **4-lane Drums** (`Easy/Medium/Hard/ExpertDrums`) map 1:1 across the 4 lanes; **5-fret Guitar / Bass / Rhythm / Keys** automatically downmap to 4 lanes with chord preservation and trill anti-jack handling.
