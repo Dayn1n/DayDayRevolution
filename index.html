@@ -6426,8 +6426,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <span class="sHelp">Darkens the strip behind the arrows so they stay easy to read.</span></div>
     <details class="sAdv" id="advBgMore"><summary>More background &amp; video options (2)</summary>
     <label class="mpRow" title="MilkDrop as a backup: when nothing you picked is behind the arrows (background off, or no video for this song, no backdrop art) and the theme on screen has no background of its own, MilkDrop plays there with your MilkDrop settings below. Themes with their own scene (ocean, jsrf, sakura...) keep it and MilkDrop stays off; background milkdrop, a video or backdrop art always win"><span>MilkDrop when the theme has no background</span>
-      <input type="checkbox" id="bgMilkFallback">
-      <span class="sHelp">Plain themes get MilkDrop behind the arrows instead of an empty backdrop. Themes with their own background keep it. Off by default.</span></label>
+      <input type="checkbox" id="bgMilkFallback" checked>
+      <span class="sHelp">Plain themes get MilkDrop behind the arrows instead of an empty backdrop. Themes with their own background keep it. On by default.</span></label>
     <label class="mpRow"><span>video reacts to chart</span>
       <input type="checkbox" id="modReact" checked>
       <span class="sHelp">The background video pulses along with the notes.</span></label>
@@ -9346,7 +9346,7 @@ const viz = {
   PRESETS: ["tunnel", "radial", "ribbon", "starfield", "plasma",
             "lasers", "grid", "kaleido", "supernova", "hyperspace"],
   gl: false,                          // true when the WebGL2 renderer is active
-  mode: "auto", intensity: 0.6,
+  mode: "off", intensity: 0.6,
   preset: 0, lastCycle: 0,            // auto-cycle bookkeeping (rAF-driven)
   a: null, b: null, ga: null, gb: null, vw: 0, vh: 0,
   freq: null, wave: null,             // analyser byte arrays
@@ -17645,7 +17645,7 @@ vizSyncUi();
 const bg = {
   el: $("bgVideo"), sel: $("bgSel"),
   mode: "song", dim: 0.7,          // default: show the song's own video when it has one
-  milkFallback: false,             // MilkDrop when the theme has no background (34 milkFallbackOn); off for fresh users
+  milkFallback: true,              // MilkDrop when the theme has no background (34 milkFallbackOn); on by default
   songUrl: null, songBlobUrl: null,   // current song's video
   fileUrl: null,                      // user-picked local file (object URL)
   pool: [],                           // [{name,url}] from /api/packs
@@ -17867,8 +17867,7 @@ function bgLoad() {
   if (bg.mode === "file") bg.mode = "off"; // object URLs don't survive reloads
 }
 function bgSave() {
-  // milkFallback only when on: an off profile keeps the stored value byte for byte as before
-  try { localStorage.setItem("stepgen.bg", JSON.stringify(Object.assign({ mode: bg.mode, dim: bg.dim }, bg.milkFallback ? { milkFallback: true } : {}))); } catch (e) {}
+  try { localStorage.setItem("stepgen.bg", JSON.stringify({ mode: bg.mode, dim: bg.dim, milkFallback: !!bg.milkFallback })); } catch (e) {}
 }
 function bgPlayableUrl(url) {
   if (!url) return null;
