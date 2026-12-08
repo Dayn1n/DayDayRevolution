@@ -19364,11 +19364,15 @@ function milkLoad() {   // engine + preset index, once; resolves false when unav
   return milk.loading;
 }
 
-function milkDims() {   // drawing-buffer size matching #milkCv's on-screen box (orchestrator review)
+function milkDims() {   // capped internal WebGL2 buffer so ambient MilkDrop never starves the 60-240Hz notefield
   const cv = $("milkCv");
   const r = cv.getBoundingClientRect();
-  const s = milk.quality === "high" ? 1 : 0.5;   // projectM baseline: full-res at dpr 1
-  return [Math.max(160, Math.round(r.width * s)), Math.max(90, Math.round(r.height * s))];
+  const rw = Math.max(160, r.width || innerWidth || 1280);
+  const rh = Math.max(90, r.height || innerHeight || 720);
+  const hi = milk.quality === "high";
+  const maxW = hi ? 854 : 480, maxH = hi ? 480 : 270;
+  const s = Math.min(hi ? 1 : 0.5, maxW / rw, maxH / rh);
+  return [Math.max(160, Math.round(rw * s)), Math.max(90, Math.round(rh * s))];
 }
 // reduce-flashing OUTPUT limiter (orchestrator review, 2026-10-24): caps what
 // reaches the eye, not what the analyser feeds the preset. A preset can strobe
@@ -19453,7 +19457,7 @@ function milkInit() {   // visualizer on #milkCv, tapped off the player's analys
   cv.width = w; cv.height = h;   // butterchurn never sizes the canvas itself: 300x150 default otherwise
   milk.vis = milk.bc.createVisualizer(ctx, cv, {
     width: w, height: h, pixelRatio: 1, textureRatio: 1,
-    meshX: hi ? 48 : 24, meshY: hi ? 36 : 18,
+    meshX: hi ? 32 : 20, meshY: hi ? 24 : 14,
   });
   milk.vis.connectAudio(audio.analyser);   // read-only tap; the game clock never hears it
   return true;
@@ -20075,17 +20079,18 @@ function milkWatchGate(w, now) {
   return "";
 }
 function milkSampleWatch() {
+  if (window.SG_STATIC) { milk._watch = null; return; }   // curated static preset pack: skip GPU readback stalls
   const w = milk._watch;
   if (!w || w.id !== milk.cur) { milk._watch = null; return; }
   const now = performance.now();
-  if (now - w.last < 120) return;
+  if (now - w.last < 240) return;
   w.last = now;
   if (milkWatchGate(w, now)) { milkWatchReset(w); return; }
   try {
-    milk._probe = milk._probe || Object.assign(document.createElement("canvas"), { width: 128, height: 72 });
+    milk._probe = milk._probe || Object.assign(document.createElement("canvas"), { width: 32, height: 18 });
     const pc = milk._probe.getContext("2d", { willReadFrequently: true });
-    pc.drawImage($("milkCv"), 0, 0, 128, 72);
-    const d = pc.getImageData(0, 0, 128, 72).data;
+    pc.drawImage($("milkCv"), 0, 0, 32, 18);
+    const d = pc.getImageData(0, 0, 32, 18).data;
     let sum = 0, sum2 = 0;
     for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 765; sum += l; sum2 += l * l; }
     const n = d.length / 4;
@@ -20162,7 +20167,7 @@ function milkPerfTick(dtOverride) {   // dtOverride: test hook, ms gap for THIS 
   const sustained = (stamp - w.t[0]) > 1600;   // the window is mostly real time
   if (sustained && 1000 / med < milkTargetFps()) {
     if (!w.lowSince) w.lowSince = stamp;
-    else if (stamp - w.lowSince >= 2000) {
+    else if (stamp - w.lowSince >= 1200) {
       w.lowSince = 0;   // stage boundary: the next stage gets 2 s more, same test
       const fps = Math.round(1000 / med);
       if (milk.quality === "high" && milk.qUser !== "auto") return;   // explicit high: the user's choice sticks (D, 2026-10-26)
@@ -20222,9 +20227,8 @@ function milkFrame() {   // backdrop driver, called every frame from worldFrame 
   } else milk._cycleAt = 0;
   milk._frame++;
   milkPerfTick();   // heavy-preset watchdog (page fps shares the notefield's loop)
-  // render cap: the display runs at up to 240 Hz but MilkDrop needs 60 tops;
-  // without the cap the GPU cost is 4-8x what the effect can show
-  const minDt = milk.quality === "high" ? 16 : 33;
+  // render cap: keep ambient MilkDrop at ~45 fps (high) / 30 fps (low) so the 60-240 Hz notefield never drops frames
+  const minDt = milk.quality === "high" ? 22 : 33;
   const now = performance.now();
   if (now - (milk._lastRender || 0) < minDt) return;
   milk._lastRender = now;
