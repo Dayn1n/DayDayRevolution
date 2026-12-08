@@ -45,7 +45,25 @@ Your scores, grade history, scroll speed, keybindings, and favorites save automa
 
 ---
 
-## Credits & Notices
+## Credits, Acknowledgments & Notices
+
+DayDayRevolution stands on the shoulders of decades of open-source rhythm-game communities, visualizer authors, and toolmakers:
+
+### Rhythm-Game Engines, Formats & Scoring
+- **StepMania** ([stepmania/stepmania](https://github.com/stepmania/stepmania)) — `.sm` / `.ssc` simfile format conventions, C/X/M-mod scroll speed modes, hold/roll/mine mechanics, StepMania 5 timing ruleset, and the 4-key rhythm-game foundation.
+- **Etterna** ([etternagame/etterna](https://github.com/etternagame/etterna) — MIT, Copyright © 2016–2023 Etterna: Mina / MinaciousGrace, poco0317 / Barinade, graemephi, StarbotArc, and contributors) — **Wife3** scoring curve (translated from Etterna's `RageUtil.h`), **J1–J9** judge levels (including the boo-window lock), flat-bar noteskin style, and the live timing Error Bar. *(The full local-server edition also uses Etterna's MinaCalc MSD difficulty calculator via [minacalc-rs](https://github.com/Glubus/minacalc-rs) by Glubus / Mael Chevalleraud.)*
+- **In The Groove (ITG) & ITGmania** ([itgmania/itgmania](https://github.com/itgmania/itgmania)) — ITG timing windows, note quantization colors (4th red / 8th blue / 16th green), and community pack conventions.
+- **Dance Dance Revolution (DDR)** — classic arcade timing ruleset, grade conventions, and DDRMAX-inspired metallic chrome judgment style.
+- **Clone Hero & Moonscraper** ([Clone Hero](https://clonehero.net/), [Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor)) — `.chart` + `song.ini` format and multi-stem audio conventions supported by the client-side importer.
+
+### Visualizers & Shaders
+- **Butterchurn** ([jberg/butterchurn](https://github.com/jberg/butterchurn), MIT — Jordan Berg) — WebGL2 MilkDrop renderer powering the backdrop ([license](vendor/butterchurn-2.6.7.LICENSE)).
+- **MilkDrop & projectM** (Ryan Geiss / Nullsoft & the [projectM](https://github.com/projectM-visualizer/projectm) community) — the original MilkDrop shader ecosystem and **Cream of the Crop** curated preset collection ([license](vendor/presets-cream-of-the-crop.LICENSE.md), [author notices & preset removal requests](vendor/presets-cream-of-the-crop.NOTICE.md)), paired with original DayAmp presets. Preset authorship remains with the creators named in each preset file.
+
+### Original Assets, Themes & Companion Tools
 - **Demo Tracks:** *Neon Overdrive* and *Daylight Drift* by DayVerse Sound — 100% synthesized original audio & charts, released under **CC0 / Public Domain**.
-- **MilkDrop Engine:** Powered by [Butterchurn](vendor/butterchurn-2.6.7.LICENSE) with curated presets ([notices](vendor/presets-cream-of-the-crop.NOTICE.md)) and original DayAmp shaders.
-- **Character Theme Inspiration:** Crew chibi themes are original SVG redraws inspired by ZipZipPipe.
+- **Theme Art & Typography:**
+  - Crew chibi themes are original SVG redraws inspired by **ZipZipPipe** ([Bilibili](https://space.bilibili.com/4168597)) and the AI gijinka community (CC BY-NC-SA 4.0 where adapted).
+  - Retro 8×8 pixel fonts (DayGB & TempleOS themes) use public-domain **IBM PC / VGA BIOS `font8x8`** bitmap data; the TempleOS theme is an homage to Terry A. Davis (1969–2018) and public-domain TempleOS / KJV psalms.
+  - Console, OS, and arcade themes are original Canvas 2D / CSS homages with no official logos, ROMs, or copyrighted assets included. All trademarks belong to their respective owners.
+- **Full Chart-Generation Backend (StepGen):** Built separately using ideas from **Dance Dance Convolution** (Donahue et al. 2017), **Beat This!**, **amt-apc** (komiya), **simfile** (MIT), **librosa**, **PyTorch**, and **FFmpeg**.
