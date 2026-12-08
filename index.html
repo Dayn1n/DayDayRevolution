@@ -6630,8 +6630,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     <div class="mpRow"><span>files</span>
       <span class="filebtn"><button>Open files…</button>
         <input type="file" id="fileInput" multiple
-               accept=".sm,.ssc,.lrc,.ogg,.mp3,.wav,audio/*"></span>
-      <span class="sHelp">Pick a .sm / .ssc simfile together with its audio file.</span></div>
+               accept=".sm,.ssc,.chart,.ini,.lrc,.ogg,.opus,.mp3,.wav,.flac,.m4a,audio/*"></span>
+      <span class="sHelp">Pick a .sm / .ssc or Clone Hero .chart file together with its audio (and optional song.ini).</span></div>
     <div class="mpRow"><span>folder</span>
       <span class="filebtn"><button>Open folder…</button>
         <input type="file" id="dirInput" webkitdirectory></span>
@@ -6900,7 +6900,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     <span class="lpBar"><i id="loadPillFill"></i></span>
   </div>
   <div id="emptyMsg">
-    <div id="emptyMsgHead" class="qsHeadline" data-idle="1">Drop a song folder or .sm/.ssc + audio.</div>
+    <div id="emptyMsgHead" class="qsHeadline" data-idle="1">Drop a song folder or .sm/.ssc/.chart + audio.</div>
     <div class="qsCard" id="qsCard">
       <div class="qsTabsBar">
         <div class="qsTabs" role="tablist" aria-label="Quick menu">
@@ -6918,8 +6918,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
         <div class="qsActions">
           <button id="qsPlayBtn" type="button" class="primary" hidden>&#9654; Play Now</button>
           <button id="qsBrowseBtn" type="button">Browse Songs</button>
-          <button id="qsLocalBtn" type="button" class="primary" hidden>Open Pack Folder</button>
-          <button id="qsFilesBtn" type="button" hidden>Open .sm + Audio</button>
+          <button id="qsLocalBtn" type="button" class="primary" hidden>Open Song Folder</button>
+          <button id="qsFilesBtn" type="button" hidden>Open Chart + Audio</button>
           <button id="qsGenBtn" type="button" class="qsSubtleBtn" hidden>+ Generate</button>
         </div>
         <div class="qsDivider"></div>
@@ -6969,7 +6969,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
         <div class="qsTitle qsTitleSm">How to play &amp; bring your own packs</div>
         <ul class="qsGuideList">
           <li><b>Play right away:</b> Hit <b>Play Now</b> or pick a demo chart in <b>Songs</b> to test scroll speed, timing, and themes.</li>
-          <li><b>Bring your own StepMania / Etterna / ITG packs:</b> Drag &amp; drop any song folder (or click <b>Open Pack Folder</b> / <b>Open .sm + Audio</b>). Everything stays 100% local in your browser.</li>
+          <li><b>Bring your own StepMania / Etterna / ITG or Clone Hero songs:</b> Drag &amp; drop any song folder (or click <b>Open Song Folder</b> / <b>Open Chart + Audio</b>). Supports <b>.sm</b>, <b>.ssc</b>, and Clone Hero <b>.chart</b> + <b>song.ini</b> (5-fret guitar/bass/keys auto-map cleanly to 4 lanes, 4-lane drums map 1:1, and multi-stem audio mixes automatically). Everything stays 100% local in your browser.</li>
           <li><b>Controls:</b> Arrow keys, <b>WASD</b>, or <b>IJKL</b> — or plug in a USB dance pad / gamepad and bind it in <b>Setup &rarr; Controls</b>.</li>
           <li><b>Shortcuts:</b> <b>Space</b> play/pause &middot; <b>1&ndash;8</b> or <b>T</b> hot-swap themes mid-song &middot; <b>F2</b> songs &middot; <b>Esc</b> close menus.</li>
           <li><b>Visuals &amp; Saves:</b> Switch between <b>42 themes</b> and <b>MilkDrop</b> presets in <b>Setup &rarr; Look &amp; Backdrop</b>. Scores &amp; settings save locally (export backups under <b>Setup &rarr; Tools</b>).</li>
@@ -7146,7 +7146,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   </div>
   <div id="songPicker" role="dialog" aria-label="Song select" hidden></div>
   <div id="help"></div>
-  <div id="dropHint">drop simfile / audio / song folder</div>
+  <div id="dropHint">drop chart (.sm / .ssc / .chart) / audio / song folder</div>
 </div>
 </div>
 
@@ -7423,11 +7423,319 @@ function normDifficulty(d) {
   return ["Beginner", "Easy", "Medium", "Hard", "Challenge"].find(n => n.toLowerCase() === s) || "Edit";
 }
 function capText(v, n) { return String(v == null ? "" : v).slice(0, n); }
+function stripRichTags(v) {
+  return String(v == null ? "" : v).replace(/<\/?(?:color|b|i|size|material|quad)[^>]*>/gi, "").trim();
+}
 
-// Parse a .sm or .ssc file -> { title, artist, music, offset, bpms, stops, charts }
+// Parse Clone Hero song.ini -> { title, artist, credit, delayMs, previewStartMs, diffs }
+function parseSongIni(text) {
+  const out = { title: "", artist: "", credit: "", delayMs: null, previewStartMs: null, diffs: {} };
+  let section = "song";
+  for (const rawLine of String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line[0] === ";" || line[0] === "#") continue;
+    const sec = line.match(/^\[([^\]]+)\]$/);
+    if (sec) { section = sec[1].trim().toLowerCase(); continue; }
+    if (section !== "song") continue;
+    const eq = line.indexOf("=");
+    if (eq < 0) continue;
+    const key = line.slice(0, eq).trim().toLowerCase();
+    const val = stripRichTags(line.slice(eq + 1));
+    if (!val && key !== "delay" && key !== "preview_start_time") continue;
+    switch (key) {
+      case "name": out.title = capText(val, 256); break;
+      case "artist": out.artist = capText(val, 256); break;
+      case "charter": case "frets": if (!out.credit || key === "charter") out.credit = capText(val, 256); break;
+      case "delay": { const v = parseFloat(val); if (isFinite(v)) out.delayMs = v; break; }
+      case "preview_start_time": { const v = parseFloat(val); if (isFinite(v) && v >= 0) out.previewStartMs = v; break; }
+      case "diff_guitar": case "diff_drums": case "diff_bass": case "diff_rhythm": case "diff_keys": case "diff_band": {
+        const v = parseInt(val, 10);
+        if (isFinite(v) && v >= 0) out.diffs[key] = v;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+function isCloneHeroChartText(text) {
+  const s = String(text || "").replace(/^\uFEFF/, "");
+  if (/#NOTES\s*:|#NOTEDATA\s*:/i.test(s)) return false;
+  return /^\s*\[(Song|SyncTrack|(?:Easy|Medium|Hard|Expert)(?:Single|Drums|DoubleBass|DoubleRhythm|Keyboard))\]/mi.test(s);
+}
+
+const CH_TRACKS = [
+  { key: "Single",       inst: "guitar", label: "Guitar", diffKey: "diff_guitar", isDrums: false },
+  { key: "Drums",        inst: "drums",  label: "Drums",  diffKey: "diff_drums",  isDrums: true },
+  { key: "DoubleBass",   inst: "bass",   label: "Bass",   diffKey: "diff_bass",   isDrums: false },
+  { key: "DoubleRhythm", inst: "rhythm", label: "Rhythm", diffKey: "diff_rhythm", isDrums: false },
+  { key: "Keyboard",     inst: "keys",   label: "Keys",   diffKey: "diff_keys",   isDrums: false },
+];
+const CH_TIERS = [
+  { prefix: "Easy",   diff: "Easy",      baseMeter: 3 },
+  { prefix: "Medium", diff: "Medium",    baseMeter: 6 },
+  { prefix: "Hard",   diff: "Hard",      baseMeter: 9 },
+  { prefix: "Expert", diff: "Challenge", baseMeter: 12 },
+];
+
+function _chMapSection(lines, resolution, isDrums) {
+  const byTick = new Map();
+  for (const line of lines) {
+    const m = line.match(/^(\d+)\s*=\s*N\s+(\d+)\s+(\d+)/);
+    if (!m) continue;
+    const tick = parseInt(m[1], 10);
+    const fret = parseInt(m[2], 10);
+    const sust = parseInt(m[3], 10);
+    if (isDrums) {
+      if (fret > 4) continue; // ignore cymbal/accent/double-kick modifiers
+    } else {
+      if (fret > 4 && fret !== 7) continue; // ignore HOPO (5) / tap (6) / special flags
+    }
+    let arr = byTick.get(tick);
+    if (!arr) { arr = []; byTick.set(tick, arr); }
+    const ex = arr.find(e => e.fret === fret);
+    if (ex) ex.sust = Math.max(ex.sust, sust);
+    else arr.push({ fret, sust });
+  }
+  if (!byTick.size) return null;
+  const ticks = [...byTick.keys()].sort((a, b) => a - b);
+  const minHoldTicks = Math.max(1, Math.round(resolution * 0.25));
+  const rawEvents = [];
+  let prevSingleFret = -1, prevSingleCol = -1;
+  let kickCol = 1, openCol = 1, lastBeat = -10;
+
+  for (let idx = 0; idx < ticks.length; idx++) {
+    const tick = ticks[idx];
+    const beat = Math.round((tick / resolution) * 192) / 192;
+    const items = byTick.get(tick);
+    const mapped = [];
+
+    if (isDrums) {
+      const pads = items.filter(e => e.fret >= 1 && e.fret <= 4);
+      if (pads.length) {
+        for (const e of pads) mapped.push({ col: e.fret - 1, sust: e.sust });
+      } else {
+        // solo kick pedal -> alternate inner lanes so kick fills stay readable
+        const kick = items[0];
+        mapped.push({ col: kickCol, sust: kick.sust });
+        kickCol = kickCol === 1 ? 2 : 1;
+      }
+    } else {
+      const frets = items.filter(e => e.fret <= 4).sort((a, b) => a.fret - b.fret);
+      const open = items.find(e => e.fret === 7);
+      if (!frets.length && open) {
+        if (open.sust < minHoldTicks && beat - lastBeat >= 0.5) {
+          mapped.push({ col: 1, sust: 0 }, { col: 2, sust: 0 });
+        } else {
+          mapped.push({ col: openCol, sust: open.sust });
+          openCol = openCol === 1 ? 2 : 1;
+        }
+        prevSingleFret = -1; prevSingleCol = -1;
+      } else if (frets.length === 1) {
+        const f = frets[0].fret;
+        let col = Math.min(3, f);
+        if (f === 4 && prevSingleFret !== 4 && prevSingleCol === 3) {
+          col = 2;
+        } else if (f === 3 && prevSingleFret === 4 && prevSingleCol === 3) {
+          const nxt = idx + 1 < ticks.length ? byTick.get(ticks[idx + 1]) : null;
+          if (nxt && nxt.length === 1 && nxt[0].fret === 4) col = 2;
+        }
+        mapped.push({ col, sust: frets[0].sust });
+        prevSingleFret = f;
+        prevSingleCol = col;
+      } else if (frets.length >= 2) {
+        if (frets.length >= 5) {
+          for (let c = 0; c < 4; c++) {
+            const sust = c === 3 ? Math.max(frets[3].sust, frets[4].sust) : frets[c].sust;
+            mapped.push({ col: c, sust });
+          }
+        } else {
+          const cols = frets.map(e => Math.min(3, e.fret));
+          for (let k = cols.length - 2; k >= 0; k--) {
+            if (cols[k] >= cols[k + 1]) cols[k] = Math.max(0, cols[k + 1] - 1);
+          }
+          const seen = new Map();
+          for (let k = 0; k < cols.length; k++) {
+            const c = cols[k];
+            seen.set(c, Math.max(seen.get(c) || 0, frets[k].sust));
+          }
+          for (const [col, sust] of seen) mapped.push({ col, sust });
+        }
+        prevSingleFret = -1; prevSingleCol = -1;
+      }
+    }
+    for (const m of mapped) {
+      rawEvents.push({ beat, col: m.col, sustTicks: m.sust });
+    }
+    lastBeat = beat;
+  }
+
+  // Clamp sustain tails cleanly before the next note in the same lane
+  const byCol = [[], [], [], []];
+  for (const ev of rawEvents) byCol[ev.col].push(ev);
+  const taps = [], holds = [], mines = [];
+  const counts = { "1": 0, "2": 0, "3": 0, "4": 0, "M": 0 };
+  let maxBeat = 0;
+
+  for (let col = 0; col < 4; col++) {
+    const arr = byCol[col];
+    for (let i = 0; i < arr.length; i++) {
+      const ev = arr[i];
+      if (ev.sustTicks >= minHoldTicks) {
+        let endBeat = Math.round(((ev.beat * resolution + ev.sustTicks) / resolution) * 192) / 192;
+        if (i + 1 < arr.length) endBeat = Math.min(endBeat, arr[i + 1].beat - 0.125);
+        if (endBeat - ev.beat >= 0.25) {
+          holds.push({ beat: ev.beat, endBeat, col, roll: false });
+          counts["2"]++; counts["3"]++;
+          if (endBeat > maxBeat) maxBeat = endBeat;
+          continue;
+        }
+      }
+      taps.push({ beat: ev.beat, col });
+      counts["1"]++;
+      if (ev.beat > maxBeat) maxBeat = ev.beat;
+    }
+  }
+  taps.sort((a, b) => a.beat - b.beat || a.col - b.col);
+  holds.sort((a, b) => a.beat - b.beat || a.col - b.col);
+  if (!taps.length && !holds.length) return null;
+  return { taps, holds, mines, counts, maxBeat };
+}
+
+function _chEstimateMeter(notes, bpms, baseMeter, iniDiff) {
+  const total = (notes.counts["1"] || 0) + (notes.counts["2"] || 0);
+  let durSec = 0;
+  if (notes.maxBeat > 0 && bpms.length) {
+    for (let i = 0; i < bpms.length; i++) {
+      const b0 = bpms[i].beat;
+      const b1 = i + 1 < bpms.length ? Math.min(notes.maxBeat, bpms[i + 1].beat) : notes.maxBeat;
+      if (b1 > b0 && bpms[i].val > 0) durSec += (b1 - b0) * 60 / bpms[i].val;
+    }
+  }
+  const nps = durSec > 2 ? total / durSec : 0;
+  if (nps > 0) {
+    let est = Math.round(nps * 1.85 + 1.2);
+    if (iniDiff != null && iniDiff >= 0) est = Math.round(est * 0.75 + (iniDiff * 2 + 2) * 0.25);
+    return Math.max(1, Math.min(20, est));
+  }
+  return baseMeter;
+}
+
+// Parse Clone Hero .chart text (+ optional parsed song.ini) -> parseSimfile()-compatible song object
+function parseCloneHeroChart(text, iniMeta) {
+  const sections = {};
+  let cur = null;
+  for (const rawLine of String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line === "{" || line === "}") continue;
+    const sec = line.match(/^\[([^\]]+)\]$/);
+    if (sec) {
+      cur = sec[1].trim();
+      if (!sections[cur]) sections[cur] = [];
+      continue;
+    }
+    if (cur) sections[cur].push(line);
+  }
+
+  const meta = {};
+  for (const line of sections.Song || []) {
+    const eq = line.indexOf("=");
+    if (eq < 0) continue;
+    const k = line.slice(0, eq).trim().toLowerCase();
+    let v = line.slice(eq + 1).trim();
+    if (v.length >= 2 && v[0] === '"' && v[v.length - 1] === '"') v = v.slice(1, -1);
+    meta[k] = v;
+  }
+
+  const resolution = Math.max(1, parseInt(meta.resolution, 10) || 192);
+  const chartOffsetSec = parseFloat(meta.offset) || 0;
+  let offsetSec = chartOffsetSec;
+  if (iniMeta && iniMeta.delayMs != null && iniMeta.delayMs !== 0) offsetSec = iniMeta.delayMs / 1000;
+  // StepMania offset = -time(beat 0); Clone Hero Offset / song.ini delay = +time(beat 0)
+  const smOffset = offsetSec ? -offsetSec : 0;
+
+  // [SyncTrack] -> BPMS [{ beat, val }]
+  const bpmMap = new Map();
+  for (const line of sections.SyncTrack || []) {
+    const m = line.match(/^(\d+)\s*=\s*B\s+(\d+)/);
+    if (!m) continue;
+    const beat = Math.round((parseInt(m[1], 10) / resolution) * 192) / 192;
+    const val = parseInt(m[2], 10) / 1000;
+    if (isFinite(beat) && isFinite(val) && val > 0) bpmMap.set(beat, val);
+  }
+  const bpms = [...bpmMap.entries()].sort((a, b) => a[0] - b[0]).map(([beat, val]) => ({ beat, val }));
+  if (!bpms.length) bpms.push({ beat: 0, val: 120 });
+  if (bpms[0].beat > 0) bpms.unshift({ beat: 0, val: bpms[0].val });
+
+  let sampleStart = null, sampleLength = null;
+  if (iniMeta && iniMeta.previewStartMs != null && iniMeta.previewStartMs >= 0) {
+    sampleStart = iniMeta.previewStartMs / 1000;
+  } else if (meta.previewstart != null) {
+    const ps = parseFloat(meta.previewstart);
+    if (isFinite(ps) && ps >= 0) sampleStart = ps;
+  }
+  if (sampleStart != null && meta.previewend != null) {
+    const pe = parseFloat(meta.previewend);
+    if (isFinite(pe) && pe > sampleStart) sampleLength = pe - sampleStart;
+  }
+
+  const title = capText((iniMeta && iniMeta.title) || stripRichTags(meta.name || ""), 256);
+  const artist = capText((iniMeta && iniMeta.artist) || stripRichTags(meta.artist || ""), 256);
+  const credit = capText((iniMeta && iniMeta.credit) || stripRichTags(meta.charter || ""), 256);
+  const music = (meta.musicstream || "").trim();
+
+  const song = {
+    title, artist, credit, music, lyricsPath: "",
+    offset: smOffset, bpms, stops: [], charts: [],
+    sampleStart, sampleLength, format: "chart",
+  };
+
+  let primaryInst = null;
+  for (const tr of CH_TRACKS) {
+    const found = [];
+    for (const tier of CH_TIERS) {
+      const secName = tier.prefix + tr.key;
+      const lines = sections[secName];
+      if (!lines || !lines.length) continue;
+      const notes = _chMapSection(lines, resolution, tr.isDrums);
+      if (!notes) continue;
+      found.push({ tier, notes });
+    }
+    if (!found.length) continue;
+    if (!primaryInst) primaryInst = tr.inst;
+    const isPrimary = tr.inst === primaryInst;
+    const iniDiff = iniMeta && iniMeta.diffs ? iniMeta.diffs[tr.diffKey] : null;
+    for (const { tier, notes } of found) {
+      const meter = _chEstimateMeter(notes, bpms, tier.baseMeter, iniDiff);
+      const desc = capText(isPrimary ? (credit || tr.label) : `${tr.label} ${tier.prefix} ${meter}`, 128);
+      const diff = isPrimary ? tier.diff : "Edit";
+      song.charts.push({
+        stepstype: "dance-single",
+        description: desc,
+        descriptionRaw: desc,
+        difficulty: diff,
+        difficultyRaw: diff,
+        meter,
+        radar: "0,0,0,0,0",
+        credit,
+        raw: "",
+        notes,
+        sourceTrack: tr.label,
+      });
+    }
+  }
+
+  song.charts.sort((a, b) =>
+    (DIFF_ORDER[a.difficulty] ?? 9) - (DIFF_ORDER[b.difficulty] ?? 9) ||
+    (parseInt(a.meter, 10) || 0) - (parseInt(b.meter, 10) || 0));
+  return song;
+}
+
+// Parse a .sm, .ssc, or Clone Hero .chart file -> { title, artist, music, offset, bpms, stops, charts }
 // Charts filtered to stepstype dance-single. SSC split timing (per-chart
 // BPMS/STOPS/OFFSET inside #NOTEDATA) is honored when present.
-function parseSimfile(text) {
+function parseSimfile(text, iniMeta) {
+  if (isCloneHeroChartText(text)) return parseCloneHeroChart(text, iniMeta);
   const msd = parseMSD(text);
   const song = { title: "", artist: "", music: "", lyricsPath: "", offset: 0, bpms: [], stops: [], charts: [], sampleStart: null, sampleLength: null };
   let chart = null;          // current SSC #NOTEDATA block
@@ -8394,6 +8702,53 @@ const audio = {
       return true;
     } finally {
       if (myId === this._loadId) this.pending = false; // a superseding load owns the flag
+    }
+  },
+  async loadStems(files) {
+    if (!files || !files.length) return false;
+    if (files.length === 1) return this.load(files[0]);
+    const ctx = this.ensure();
+    const myId = this._loadId = (this._loadId || 0) + 1;
+    this.pending = true;
+    this.buf = null;
+    this._fails = 0; this._gaveUp = false;
+    try {
+      const decoded = await Promise.all(files.map(f => this._decode(f, false).catch(() => null)));
+      if (myId !== this._loadId) return false;
+      const bufs = decoded.filter(Boolean);
+      if (!bufs.length) throw new DOMException("no audio stems decoded", "EncodingError");
+      if (bufs.length === 1) {
+        this.buf = bufs[0];
+        return true;
+      }
+      let maxLen = 0;
+      for (const b of bufs) if (b.length > maxLen) maxLen = b.length;
+      const mix = ctx.createBuffer(2, maxLen, ctx.sampleRate);
+      const outL = mix.getChannelData(0);
+      const outR = mix.getChannelData(1);
+      for (const b of bufs) {
+        const ch0 = b.getChannelData(0);
+        const ch1 = b.numberOfChannels > 1 ? b.getChannelData(1) : ch0;
+        const len = b.length;
+        for (let i = 0; i < len; i++) {
+          outL[i] += ch0[i];
+          outR[i] += ch1[i];
+        }
+      }
+      let peak = 0;
+      for (let i = 0; i < maxLen; i++) {
+        const al = Math.abs(outL[i]), ar = Math.abs(outR[i]);
+        if (al > peak) peak = al;
+        if (ar > peak) peak = ar;
+      }
+      if (peak > 0.98) {
+        const g = 0.98 / peak;
+        for (let i = 0; i < maxLen; i++) { outL[i] *= g; outR[i] *= g; }
+      }
+      this.buf = mix;
+      return true;
+    } finally {
+      if (myId === this._loadId) this.pending = false;
     }
   },
   clear() { // drop the buffer AND invalidate any decode still in flight
@@ -12439,14 +12794,17 @@ function releaseColumn(col, evPerf) {
 }
 
 /* ---- file loading ---- */
-function isSimfileName(n) { return /\.(sm|ssc)$/i.test(n); }
-function isAudioName(n) { return /\.(ogg|opus|mp3|wav)$/i.test(n); }
+function isSimfileName(n) { return /\.(sm|ssc|chart)$/i.test(n); }
+function isAudioName(n) { return /\.(ogg|opus|mp3|wav|flac|m4a)$/i.test(n); }
 function isLyricsName(n) { return /\.lrc$/i.test(n); }
+function isSongIniName(n) { return /^song\.ini$/i.test(n); }
+const CH_STEM_RE = /^(song|guitar|rhythm|bass|drums(?:_[1-4])?|keys|vocals(?:_[12])?|crowd)\./i;
 
 async function routeFiles(files) {
   const libVideoUrl = files._videoUrl; // set by loadLibrarySong (null = song has none)
   files = [...files];
   const sims = files.filter(f => isSimfileName(f.name));
+  const inis = files.filter(f => isSongIniName(f.name));
   const auds = files.filter(f => isAudioName(f.name));
   const vids = files.filter(f => isVideoName(f.name));
   const lrcs = files.filter(f => isLyricsName(f.name));
@@ -12454,11 +12812,16 @@ async function routeFiles(files) {
     app.libEntry = null; $("hudEdit").classList.remove("on");
     if (skinIsRandom()) { skin.pick = null; skinApply(); }   // a new stage per song
   }
-  // prefer .ssc over .sm when both are present for the same song
-  sims.sort((a, b) => (/\.ssc$/i.test(b.name) ? 1 : 0) - (/\.ssc$/i.test(a.name) ? 1 : 0));
+  // prefer .ssc over .sm over .chart when multiple formats sit in the same drop
+  const simRank = n => /\.ssc$/i.test(n) ? 2 : (/\.sm$/i.test(n) ? 1 : 0);
+  sims.sort((a, b) => simRank(b.name) - simRank(a.name));
+  let iniMeta = null;
+  if (inis.length && typeof parseSongIni === "function") {
+    try { iniMeta = parseSongIni(await inis[0].text()); } catch (e) {}
+  }
   if (sims.length) {
     try {
-      await loadSimfile(sims[0]);
+      await loadSimfile(sims[0], iniMeta);
     } catch (e) { alert("Failed to parse " + sims[0].name + ": " + e.message); }
   }
   if (lrcs.length) {
@@ -12471,20 +12834,29 @@ async function routeFiles(files) {
     try { setLyricsText(await pickLrc.text(), pickLrc.name); } catch (e) {}
   }
   if (auds.length) {
-    // if the simfile names its #MUSIC, prefer the matching audio file
-    let pick = auds[0];
-    if (app.song && app.song.music) {
-      const m = auds.find(f => f.name.toLowerCase() === app.song.music.toLowerCase());
+    const nonPreview = auds.filter(f => !/^preview\./i.test(f.name));
+    const pool = nonPreview.length ? nonPreview : auds;
+    const isChart = !!(app.song && app.song.format === "chart");
+    const stems = isChart ? pool.filter(f => CH_STEM_RE.test(f.name)) : [];
+    let pick = pool[0];
+    if (!isChart && app.song && app.song.music) {
+      const m = pool.find(f => f.name.toLowerCase() === app.song.music.toLowerCase());
+      if (m) pick = m;
+    } else if (isChart && stems.length === 1) {
+      pick = stems[0];
+    } else if (isChart && app.song && app.song.music) {
+      const m = pool.find(f => f.name.toLowerCase() === app.song.music.toLowerCase());
       if (m) pick = m;
     }
+    const useMultiStem = isChart && stems.length > 1 && typeof audio.loadStems === "function";
     try {
       audio.pause(); setPlayBtn();
       ui.hAudio.classList.remove("haFile");
-      ui.hAudio.textContent = "decoding audio…";
-      const lp = audio.load(pick);   // sets audio.pending synchronously
+      ui.hAudio.textContent = useMultiStem ? `mixing ${stems.length} audio stems…` : "decoding audio…";
+      const lp = useMultiStem ? audio.loadStems(stems) : audio.load(pick);   // sets audio.pending synchronously
       refreshEnabled();              // Play disabled for the decode window
       if (!await lp) return; // superseded: a newer song owns the UI now
-      ui.hAudio.textContent = pick.name;
+      ui.hAudio.textContent = useMultiStem ? `${stems.length} audio stems` : pick.name;
       ui.hAudio.style.color = "var(--dim)";
       ui.hAudio.classList.add("haFile");
       audio.pausedAt = Math.max(audio.minTime(), Math.min(audio.pausedAt, audio.duration()));
@@ -12502,9 +12874,9 @@ async function routeFiles(files) {
   refreshEnabled();
 }
 
-function loadSimfileText(text, fileName) {
-  const song = parseSimfile(text);
-  if (!song.charts.length) throw new Error("no dance-single charts found");
+function loadSimfileText(text, fileName, iniMeta) {
+  const song = parseSimfile(text, iniMeta);
+  if (!song.charts.length) throw new Error("no playable charts found");
   audio.pause(); setPlayBtn();
   audio.pausedAt = -Infinity;       // new song: selectChart clamps this up to minTime()
   app.song = song;
@@ -12530,8 +12902,8 @@ function loadSimfileText(text, fileName) {
   if (typeof pauseGlassDisarm === "function") pauseGlassDisarm();
 }
 
-async function loadSimfile(file) {
-  loadSimfileText(await file.text(), file.name);
+async function loadSimfile(file, iniMeta) {
+  loadSimfileText(await file.text(), file.name, iniMeta);
 }
 
 function chartLabel(c) {
@@ -13829,8 +14201,8 @@ function padRelease(code, ts) { if (window.arcPad) window.arcPad(code, false); c
 let dragDepth = 0;
 window.addEventListener("dragenter", e => { e.preventDefault(); if (isLibDrag(e)) return; dragDepth++;
   $("dropHint").textContent = document.body.classList.contains("hasLibrary")
-    ? "drop audio / video = generate a chart · simfile / folder = play it"
-    : "drop simfile / audio / song folder";
+    ? "drop audio / video = generate a chart · simfile / .chart / folder = play it"
+    : "drop chart (.sm / .ssc / .chart) / audio / song folder";
   document.body.classList.add("dragging"); });
 window.addEventListener("dragleave", e => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
 window.addEventListener("dragover", e => e.preventDefault());
@@ -57601,8 +57973,8 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     setupGenBtn: "generate chart upload youtube url",
     modBooster: "booster high difficulty steps",
     labSlot: "neuron explorer pattern lab model",
-    fileInput: "open files simfile sm ssc audio",
-    dirInput: "open folder song disk",
+    fileInput: "open files simfile sm ssc chart clone hero ini audio",
+    dirInput: "open folder song disk clone hero pack",
     presetSave: "preset save setup snapshot",
     setExport: "export import settings player-settings.json backup",
     scoreBkExport: "scores backup high score history export import",
