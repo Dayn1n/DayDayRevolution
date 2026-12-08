@@ -864,39 +864,52 @@
      a white shine band that sweeps through; W1/W2 throw a glint. Colours lean
      on the theme: --jt mixes the tier colour toward --accent, and the top
      window is accent-tinted platinum (no fixed rainbow). --jc = tier colour. */
-  #judgeBox[data-fx] { --jt: color-mix(in oklab, var(--jc) 75%, var(--accent)); text-shadow: none;
-    filter: drop-shadow(0 0 .16em rgb(from var(--jt) r g b / .8)) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)); }
-  #judgeBox[data-fx="W1"] { --jt: color-mix(in oklab, var(--accent) 50%, #eef8ff); }
-  #judgeBox[data-fx] .jw {
+  #stage #judgeBox[data-fx] { --jt: color-mix(in oklab, var(--jc) 75%, var(--accent)); text-shadow: none !important;
+    -webkit-text-stroke: 0 !important;
+    filter: drop-shadow(0 0 .16em rgb(from var(--jt) r g b / .8)) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)) !important; }
+  #stage #judgeBox[data-fx="W1"] { --jt: color-mix(in oklab, var(--accent) 50%, #eef8ff); }
+  #stage #judgeBox[data-fx] .jw {
     position: relative; display: inline-block; padding: 0;   /* padding lives on .jwl so all 3 border layers align */
-    color: transparent; -webkit-background-clip: text; background-clip: text;
+    color: transparent !important; -webkit-text-fill-color: transparent !important;
+    -webkit-text-stroke: 0 !important; text-shadow: none !important;
+    -webkit-background-clip: text !important; background-clip: text !important;
     background-image:
       linear-gradient(110deg, transparent 42%, rgba(255, 255, 255, .95) 50%, transparent 58%),
       linear-gradient(180deg, #fff 0%, color-mix(in oklab, var(--jt) 30%, #fff) 28%, var(--jt) 49%,
-        color-mix(in oklab, var(--jt) 55%, #fff) 52%, var(--jt) 60%, color-mix(in oklab, var(--jt) 60%, #000) 100%);
-    background-size: 260% 100%, 100% 100%; background-position: 0% 0, 0 0; background-repeat: no-repeat;
+        color-mix(in oklab, var(--jt) 55%, #fff) 52%, var(--jt) 60%, color-mix(in oklab, var(--jt) 60%, #000) 100%) !important;
+    background-size: 260% 100%, 100% 100% !important; background-position: 0% 0, 0 0; background-repeat: no-repeat !important;
   }
-  #judgeBox[data-fx].pop .jw { animation: judgeShine .45s ease-out .05s both; }
-  #judgeBox[data-fx="W1"].pop .jw { animation: judgeShine .8s linear infinite; }
-  #judgeBox[data-fx="W1"].hot .jw { animation-duration: .45s; }
-  #judgeBox[data-fx="W1"].hot {   /* 20+ top-window hits in a row: hotter glow */
-    filter: drop-shadow(0 0 .1em #fff) drop-shadow(0 0 .3em rgb(from var(--jt) r g b / .95)) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85));
+  #stage #judgeBox[data-fx].pop .jw { animation: judgeShine .45s ease-out .05s both; }
+  #stage #judgeBox[data-fx="W1"].pop .jw { animation: judgeShine .8s linear infinite; }
+  #stage #judgeBox[data-fx="W1"].hot .jw { animation-duration: .45s; }
+  #stage #judgeBox[data-fx="W1"].hot {   /* 20+ top-window hits in a row: hotter glow */
+    filter: drop-shadow(0 0 .1em #fff) drop-shadow(0 0 .3em rgb(from var(--jt) r g b / .95)) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)) !important;
   }
-  #judgeBox[data-fx="W1"] .jw::after, #judgeBox[data-fx="W1"] .jw::before, #judgeBox[data-fx="W2"] .jw::after {
-    content: "\2726"; position: absolute; font-size: .42em; line-height: 1;
-    -webkit-text-stroke: 0; color: #fff; -webkit-text-fill-color: #fff;
-    text-shadow: 0 0 .3em #fff, 0 0 .7em var(--jt); animation: judgeGlint .55s ease-out both;
+  #stage #judgeBox[data-fx="W1"] .jw::after, #stage #judgeBox[data-fx="W1"] .jw::before, #stage #judgeBox[data-fx="W2"] .jw::after {
+    content: "\2726"; display: block !important; position: absolute; font-size: .42em; line-height: 1;
+    -webkit-text-stroke: 0 !important; color: #fff !important; -webkit-text-fill-color: #fff !important;
+    text-shadow: 0 0 .3em #fff, 0 0 .7em var(--jt) !important; animation: judgeGlint .55s ease-out both;
   }
-  #judgeBox[data-fx] .jw::after { right: -.3em; top: -.25em; }
-  #judgeBox[data-fx="W1"] .jw::before { left: -.25em; bottom: .05em; font-size: .3em; animation-delay: .12s; }
-  #judgeBox[data-fx="W1"].pop { animation: judgeBurst .3s ease-out; }
-  #judgeBox[data-fx="W2"].pop { animation: judgeBounce .32s ease-out; }
-  #judgeBox[data-fx="W4"], #judgeBox[data-fx="W5"] {
-    filter: brightness(.82) drop-shadow(0 0 .1em rgb(from var(--jt) r g b / .5)) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)); }
-  #judgeBox[data-fx="W4"].pop, #judgeBox[data-fx="W5"].pop { animation: judgeSettle .18s ease-out; }
-  #judgeBox[data-fx="W4"].pop .jw, #judgeBox[data-fx="W5"].pop .jw, #judgeBox[data-fx="Miss"].pop .jw { animation: none; }
-  #judgeBox[data-fx="Miss"] { filter: saturate(.6) brightness(.85) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)); }
-  #judgeBox[data-fx="Miss"].pop { animation: judgeSag .4s ease-out both; }
+  #stage #judgeBox[data-fx] .jw::after { right: -.3em; top: -.25em; }
+  #stage #judgeBox[data-fx="W1"] .jw::before { left: -.25em; bottom: .05em; font-size: .3em; animation-delay: .12s; }
+  #stage #judgeBox[data-fx="W1"].pop { animation: judgeBurst .3s ease-out; }
+  #stage #judgeBox[data-fx="W2"].pop { animation: judgeBounce .32s ease-out; }
+  #stage #judgeBox[data-fx="W4"], #stage #judgeBox[data-fx="W5"] {
+    filter: brightness(.82) drop-shadow(0 0 .1em rgb(from var(--jt) r g b / .5)) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)) !important; }
+  #stage #judgeBox[data-fx="W4"].pop, #stage #judgeBox[data-fx="W5"].pop { animation: judgeSettle .18s ease-out; }
+  #stage #judgeBox[data-fx="W4"].pop .jw, #stage #judgeBox[data-fx="W5"].pop .jw, #stage #judgeBox[data-fx="Miss"].pop .jw { animation: none; }
+  #stage #judgeBox[data-fx="Miss"] { filter: saturate(.6) brightness(.85) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)) !important; }
+  #stage #judgeBox[data-fx="Miss"].pop { animation: judgeSag .4s ease-out both; }
+  html.reduceFlash #stage #judgeBox[data-fx].pop { animation: jhFade .14s ease-out !important; }
+  html.reduceFlash #stage #judgeBox[data-fx] .jw,
+  html.reduceFlash #stage #judgeBox[data-fx] .jw::before,
+  html.reduceFlash #stage #judgeBox[data-fx] .jw::after { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    #stage #judgeBox[data-fx].pop { animation: jhFade .14s ease-out !important; }
+    #stage #judgeBox[data-fx] .jw,
+    #stage #judgeBox[data-fx] .jw::before,
+    #stage #judgeBox[data-fx] .jw::after { animation: none !important; }
+  }
   @keyframes judgeBurst {
     0%   { transform: skewX(var(--skew)) scale(1.9); opacity: .2; }
     40%  { transform: skewX(var(--skew)) scale(.93); opacity: 1; }
@@ -935,7 +948,7 @@
      stepgen = the metal cut, classic = flat. A theme with a font part owns its word (the rules above,
      untouched). Markup 22 showJudgeText (.jh > .jhr? .jhl .jhw), colours 15 judgeHouseColor. */
   html:not([data-font]) { --judgeFace: "Bahnschrift Condensed", "Bahnschrift SemiCondensed", "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", "Nimbus Sans Narrow", sans-serif; }
-  html:not([data-font]) #judgeBox {
+  html:not([data-font]) #judgeBox:not([data-fx]) {
     --jline: color-mix(in oklab, var(--jc, #fff) 12%, #04050a);
     font-family: var(--judgeFace); font-weight: 700; letter-spacing: .03em; line-height: 1.1;
     text-shadow: none; filter: none;
@@ -955,8 +968,8 @@
   }
   html:not([data-font]) #judgeBox[data-look="stepgen"] .jhw.jhg { background-size: 260% 100%, 100% 100%; background-position: 0% 0, 0 0; background-repeat: no-repeat; }
   html:not([data-font]) #judgeBox[data-look="stepgen"].pop:is([data-tier="W1"], [data-tier="W2"]) .jhw.jhg { animation: jhShine .5s ease-out .06s; }
-  html:not([data-font]) #judgeBox.pop { animation: jhPop .2s cubic-bezier(.2, .75, .3, 1); }
-  html:not([data-font]) #judgeBox.pop[data-tier="Miss"] { animation: jhDrop .24s ease-out; }
+  html:not([data-font]) #judgeBox:not([data-fx]).pop { animation: jhPop .2s cubic-bezier(.2, .75, .3, 1); }
+  html:not([data-font]) #judgeBox:not([data-fx]).pop[data-tier="Miss"] { animation: jhDrop .24s ease-out; }
   @keyframes jhPop {
     0%   { transform: skewX(var(--skew)) scale(1.12); opacity: .45; }
     55%  { transform: skewX(var(--skew)) scale(.985); opacity: 1; }
@@ -6324,7 +6337,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <div id="lookPreviewMeta"></div>
     </div>
     <div class="mpRow"><span>style preset</span>
-      <select id="modStylePreset" title="one click sets the whole look: DayDayRevolution style = glossy double-border judgments + palette ramp on note colors, holds, mines and judgment colors; Classic = the plain old look for all of those; Custom = your own mix - changing any of those options switches this to Custom"><option value="stepgen">DayDayRevolution style</option><option value="classic">Classic</option><option value="custom">Custom</option></select>
+      <select id="modStylePreset" title="one click sets the whole look: DayDayRevolution style = DDR chrome judgments + palette ramp on note colors, holds, mines and judgment colors; Classic = the plain old look for all of those; Custom = your own mix - changing any of those options switches this to Custom"><option value="stepgen">DayDayRevolution style</option><option value="classic">Classic</option><option value="custom">Custom</option></select>
       <span class="sHelp">One click for arrows + judgment styling below. Changing any item switches this to Custom.</span></div>
     <div class="mpRow"><span>notes</span>
       <select id="modNotes" title="the note look of every chart, pad and keyboard: theme notes = the theme's own noteskin (arrows, chips, petals...); bars = flat Etterna-style bars, the same shape in every lane"><option value="theme">theme's custom arrows</option><option value="bars">flat bars (Etterna style)</option></select>
@@ -6350,8 +6363,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     </div>
     <div class="sSec"><div class="sSecT">judgments &amp; combo</div>
     <div class="mpRow"><span>judgment style</span>
-      <select id="modJudgeFx" title="gloss = the arcade double border with a specular sheen: tier-colour letters, hairline black inner + outer borders around a white/colour band; border = the same without the sheen; DayDayRevolution chrome = DDRMAX-style chrome metal words (shine sweep, glints on the top windows, hot streak glow); classic = one glow and one pop for every judgment"><option value="gloss">gloss border</option><option value="border">border</option><option value="stepgen">DayDayRevolution chrome</option><option value="classic">classic</option></select>
-      <span class="sHelp">Lettering look on timing judgments: double border sheen, clean outline, chrome metal, or glow.</span></div>
+      <select id="modJudgeFx" title="DDR chrome = DDRMAX-style chrome metal words (shine sweep, glints on the top windows, hot streak glow); gloss = the arcade double border with a specular sheen; border = the same without the sheen; classic = one glow and one pop for every judgment"><option value="stepgen" selected>DDR chrome</option><option value="gloss">gloss border</option><option value="border">border</option><option value="classic">classic</option></select>
+      <span class="sHelp">Lettering look on timing judgments: DDR chrome metal (default), double border sheen, clean outline, or glow.</span></div>
     <div class="mpRow"><span>judgment names</span>
       <select id="modNames" title="display only: the classic Marvelous / Perfect / Great / Good / Boo set, or the rule set's own words (ITG: Fantastic / Excellent / Great / Decent / Way Off)"><option value="classic">classic (Marvelous / Perfect)</option><option value="rules">rule set's own</option></select>
       <span class="sHelp">The words shown when you hit a note.</span></div>
@@ -8786,7 +8799,7 @@ const LYRIC_STYLES = ["auto", "kinetic", "cyber", "graffiti", "fighter", "sakura
 const LYRIC_POSITIONS = ["auto", "left", "right"];
 const LYRIC_SIZES = ["compact", "normal", "large"];
 const mods = { speedMode: "C", turn: "off", appear: "visible", react: true, offset: 0, shuffleSeed: 1, noMines: false, volume: 1,
-               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "palette", judgeFx: "gloss", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "palette", noteStyle: "sheen", holdStyle: "palette", mineStyle: "palette", laneFilter: "darker",
+               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "palette", judgeFx: "stepgen", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "palette", noteStyle: "sheen", holdStyle: "palette", mineStyle: "palette", laneFilter: "darker",
                reduceFlash: false, hitFx: "full", booster: true, rulesKb: "j4", notes: "theme", mileLenient: "forgiving", mugenThemeArt: true, lifeMotif: "auto",
                jumpLinks: "auto",   // jump links (21): auto = in every layout beyond the column, always, off
                measureLines: "all", // beat / measure guides (21): all, numbered measures only, off
@@ -12585,7 +12598,13 @@ function showJudgeText(text, color, sub, tier) {
   if (tier) jb.dataset.tier = tier; else delete jb.dataset.tier;   // theme hook (#judgeBox[data-tier], any judge style)
   tfxJudge(jb, tier);   // theme entrance preset hook (37)
   const fx = mods.judgeFx;
-  if (judgeHouse()) {
+  if (fx === "stepgen" && tier) {
+    delete jb.dataset.look;
+    jb.dataset.fx = tier; jb.style.setProperty("--jc", color);
+    const w = document.createElement("span"); w.className = "jw"; w.textContent = text; jb.appendChild(w);
+    if (mods.judgeColors === "palette") jb.dataset.pal = ""; else delete jb.dataset.pal;
+    jb.classList.toggle("hot", j.w1Streak >= 20);
+  } else if (judgeHouse()) {
     // the house judgment (01-base.css "the house judgment"): a theme with no font part draws every
     // Look option as one treatment - dark silhouette (.jhl, + the outer ring .jhr for "border")
     // behind the fill (.jhw); gloss / stepgen light the fill with a baked gradient (a var() inside a
@@ -12605,12 +12624,6 @@ function showJudgeText(text, color, sub, tier) {
     delete jb.dataset.look;
     jb.textContent = text;
     delete jb.dataset.fx; jb.classList.remove("hot");
-  } else if (fx === "stepgen" && tier) {
-    delete jb.dataset.look;
-    jb.dataset.fx = tier; jb.style.setProperty("--jc", color);
-    const w = document.createElement("span"); w.className = "jw"; w.textContent = text; jb.appendChild(w);
-    if (mods.judgeColors === "palette") jb.dataset.pal = ""; else delete jb.dataset.pal;
-    jb.classList.toggle("hot", j.w1Streak >= 20);
   } else {
     /* border = the 3-span double-border stack (D, 2026-10-23). gloss = a
        SINGLE span whose fill carries the sheen (class jwgf): a separate
@@ -14114,7 +14127,7 @@ function modsSyncUi() {
   $("modJudge").value = String(mods.judgeLevel || 4);
   $("modNames").value = mods.names === "rules" ? "rules" : "classic";
   $("modJudgeColors").value = mods.judgeColors === "palette" ? "palette" : "classic";
-  $("modJudgeFx").value = ["gloss", "border", "stepgen", "classic"].includes(mods.judgeFx) ? mods.judgeFx : "gloss";
+  $("modJudgeFx").value = ["stepgen", "gloss", "border", "classic"].includes(mods.judgeFx) ? mods.judgeFx : "stepgen";
   $("modUiSfx").value = mods.uiSfx ?? 0.5;
   $("modReduceFlash").checked = !!mods.reduceFlash; $("modHitFx").value = mods.hitFx || "full";
   $("modBooster").checked = mods.booster !== false;   // default auto/on
@@ -14245,7 +14258,7 @@ if ($("lifeMotifSel")) $("lifeMotifSel").addEventListener("change", () => { mods
    = glossy judgments + palette ramp on everything that has one; Classic = the
    plain old look; any individual change underneath flips this to Custom. */
 const STYLE_PRESETS = {
-  stepgen: { judgeFx: "gloss", noteColors: "palette", noteStyle: "sheen",
+  stepgen: { judgeFx: "stepgen", noteColors: "palette", noteStyle: "sheen",
              holdStyle: "palette", mineStyle: "palette", judgeColors: "palette" },
   classic: { judgeFx: "classic", noteColors: "quantize", noteStyle: "sheen",
              holdStyle: "classic", mineStyle: "classic", judgeColors: "classic" },
@@ -58146,7 +58159,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
         if (typeof judgeColor === "function") jCol = judgeColor(j0);
       }
     }
-    const jFx = (typeof mods === "object" && mods.judgeFx) || "gloss";
+    const jFx = (typeof mods === "object" && mods.judgeFx) || "stepgen";
     const cbVal = Number((qs("comboSize") && qs("comboSize").value) || 84);
     drawSampleJudgment(g, 344, 48, w1Word, jCol, jFx, cbVal, 196);
     g.restore();
