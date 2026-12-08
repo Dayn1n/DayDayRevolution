@@ -6483,13 +6483,13 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <select id="lifeStyleSel" class="mini">
         <option value="plasma">plasma</option><option value="segments">segments</option>
         <option value="line">line</option><option value="battery">battery</option>
-        <option value="gauge">side gauge</option>
+        <option value="gauge" selected>side gauge</option>
       </select>
       <span class="sHelp">Shape of the life meter bar or side gauge. Does not change arrow skins.</span></div>
     <div class="mpRow" title="life bar size"><span>life size</span>
       <select id="lifeSizeSel" class="mini">
         <option value="S">S</option><option value="M">M</option>
-        <option value="L">L</option><option value="XL">XL</option>
+        <option value="L">L</option><option value="XL" selected>XL</option>
       </select>
       <span class="sHelp">How big the life bar is.</span></div>
     <details class="sAdv" id="advLifeMore"><summary>Life bar frame motif</summary>
@@ -10400,7 +10400,7 @@ function drawTimingPlots() {
 //   gauge    - vertical DOM/canvas gauge in the left #sideLife panel (#slBarCv)
 // Precedence: explicit PNG skin pack (skinDrawLifeBarBase) > explicit user
 // lifeMotif (!= "auto") > theme horizontal skinDrawLifeBar > stock style.
-const lb = { style: "gauge", size: "M", stored: false };
+const lb = { style: "gauge", size: "XL", stored: false };
 const LIFE_SIZES = { S: 0, M: 1, L: 2, XL: 3 };
 const LIFE_H = {
   plasma: [16, 24, 34, 44], segments: [18, 26, 36, 46],
@@ -10445,7 +10445,13 @@ function lbSave(which) {
   } catch (e) {}
 }
 function lbGaugeShown() { return !!(ui.sideLife && ui.sideLife.classList.contains("on")) && !document.body.classList.contains("hudNoL"); }
-function lbStyleNow() { return lb.style === "gauge" && !lb.stored && !lbGaugeShown() ? "plasma" : lb.style; }
+function lbStyleNow() {
+  if (lb.style === "gauge" && !lb.stored && !lbGaugeShown()) {
+    if (window.SG_STATIC || document.body.classList.contains("phonePortrait") || document.body.classList.contains("phoneLandscape")) return "gauge";
+    return "plasma";
+  }
+  return lb.style;
+}
 function lbApply() {
   const st = document.getElementById("lifeStyleSel"); if (st) st.value = lb.style;
   const sz = document.getElementById("lifeSizeSel"); if (sz) sz.value = lb.size;
