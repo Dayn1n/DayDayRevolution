@@ -9224,7 +9224,9 @@ function resize() {
 }
 function syncLayout() { // the stage moves without a window resize when the library/toolbar reflow
   const r = cv.parentElement.getBoundingClientRect();
-  if (r.left !== SX || r.top !== SY || Math.max(200, r.width) !== W || Math.max(200, r.height) !== H) resize();
+  const rw = Math.max(200, r.width), rh = Math.max(200, r.height);
+  const fw = Math.max(rw, window.innerWidth || 0), fh = Math.max(rh, window.innerHeight || 0);
+  if (r.left !== SX || r.top !== SY || rw !== W || rh !== H || fw !== FW || fh !== FH || (window.devicePixelRatio || 1) !== DPR) resize();
 }
 window.addEventListener("resize", resize);
 
@@ -11756,7 +11758,7 @@ function render(ts) {
   const phoneL = document.body.classList.contains("phoneLandscape");
   // phone portrait: four large lanes across ~92% of width, leaving crisp outer scenery rims.
   // phone landscape: sized from viewport height so the field fits comfortably with generous side scenery.
-  const etU = !phoneP && !phoneL && mods.fieldScale === "etterna" && !app.editMode ? Math.min(FH / 480, W * 0.48 / 256, 1.85) : 0;
+  const etU = !phoneP && !phoneL && mods.fieldScale === "etterna" && !app.editMode ? Math.min(FH / 480, FW * 0.9 / 256) : 0;
   const laneW = etU ? 64 * etU
     : phoneP ? Math.min(104, Math.max(64, Math.floor(innerWidth * 0.23)))
     : phoneL ? Math.min(72, Math.max(44, Math.round(FH * 0.155)))
