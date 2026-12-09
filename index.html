@@ -1466,16 +1466,18 @@
   @media (max-width: 1023px) { #sideLife.on, #sideBoard.on { display: none; } }
   #sideLife {
     right: calc(100% - var(--fieldL, 25%) + var(--hudGapL, 12px));   /* right edge --hudGapL left of the lanes (81: >= 16 px past the field, its frame and the judgment word) */
+    min-width: min(124px, calc(var(--fieldL, 25%) - var(--hudGapL, 12px) - 8px));
     max-width: calc(var(--fieldL, 25%) - var(--hudGapL, 12px) - 8px);
     flex-direction: column; align-items: center; gap: 6px;
   }
   body.uiHidden #sideLife {
     position: fixed;
     right: calc(100vw - var(--hudFl, var(--fieldLv, 60vw)) + var(--hudGapL, 12px));
+    min-width: min(124px, calc(var(--hudFl, var(--fieldLv, 60vw)) - var(--hudGapL, 12px) - 12px));
     max-width: calc(var(--hudFl, var(--fieldLv, 60vw)) - var(--hudGapL, 12px) - 12px);
   }
   #sideLife .slGrade {
-    font-family: var(--narrow); font-size: clamp(28px, 8vw, 72px); font-weight: 800; line-height: 1;
+    font-family: var(--narrow); font-size: clamp(24px, 3.6vw, 48px); font-weight: 800; line-height: 1; white-space: nowrap;
     transform: skewX(var(--skew));   /* the big grade keeps the arcade voice */
     text-shadow: 0 0 32px currentColor, 0 4px 18px rgba(0,0,0,.85);
   }
@@ -6267,7 +6269,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     </div>
     </div>
     <div class="sSec"><div class="sSecT">rules, timing HUD &amp; practice</div>
-    <details class="sAdv" id="advGameRules"><summary>Rulesets &amp; timing strictness (ITG / SM5 / DDR / Etterna)</summary>
+    <details class="sAdv" id="advGameRules"><summary>Rulesets &amp; timing strictness (SM5 / DDR / Etterna)</summary>
     <div class="mpRow"><span>rules</span>
       <select id="modRules" title="judgment names, windows, points, life, combo and grades of one real game; scores under different rule sets keep separate boards"></select>
       <span class="sHelp">Which real game's timing, scoring and grades to use for pad charts. Each keeps its own scores.</span></div>
@@ -8207,7 +8209,7 @@ function wife3Points(ms, ts) {
   if (m <= boo) return (m - zero) * -5.5 / (boo - zero);
   return -5.5;
 }
-const RULESET_DEFAULT = "itg";
+const RULESET_DEFAULT = "sm5";
 const RULES_ORDER = ["W1", "W2", "W3", "W4", "W5", "Miss"];
 const rulesRank = key => RULES_ORDER.indexOf(key);
 
@@ -8906,7 +8908,10 @@ function updateHudOffset() {
 // judgment window, point value, life delta, combo rule and grade below comes
 // from that table - nothing gameplay-related is hard-coded any more.
 // A keyboard chart uses mods.rulesKb instead (see kbChart above).
-function rulesCurrent() { return RULESETS[kbChart() ? rulesKbId() : mods.rules] || RULESETS[RULESET_DEFAULT]; }
+function rulesCurrent() {
+  const id = kbChart() ? rulesKbId() : (mods.rules === "itg" ? RULESET_DEFAULT : mods.rules);
+  return RULESETS[id === "itg" ? RULESET_DEFAULT : id] || RULESETS[RULESET_DEFAULT];
+}
 // colour of a judgment row: skin override (keyed by the StepMania name) else
 // the table's; mods.judgeColors "palette" HARMONISES in OKLCH instead of
 // replacing: canonical tier hues (gold/green/blue/purple/red ladder) pulled
@@ -11751,7 +11756,7 @@ function render(ts) {
   const phoneL = document.body.classList.contains("phoneLandscape");
   // phone portrait: four large lanes across ~92% of width, leaving crisp outer scenery rims.
   // phone landscape: sized from viewport height so the field fits comfortably with generous side scenery.
-  const etU = !phoneP && !phoneL && mods.fieldScale === "etterna" && !app.editMode ? Math.min(FH / 480, W * 0.9 / 256) : 0;
+  const etU = !phoneP && !phoneL && mods.fieldScale === "etterna" && !app.editMode ? Math.min(FH / 480, W * 0.48 / 256, 1.85) : 0;
   const laneW = etU ? 64 * etU
     : phoneP ? Math.min(104, Math.max(64, Math.floor(innerWidth * 0.23)))
     : phoneL ? Math.min(72, Math.max(44, Math.round(FH * 0.155)))
@@ -12541,7 +12546,7 @@ function updateScoreBox() {
     (t.held + t.letGo ? row(R.hold.held.color, holdName("held"), t.held, 0) + row(R.hold.letGo.color, holdName("letGo"), t.letGo, 0) : "") +
     (t.mines ? row(R.mine.color, "mines", t.mineHit + "/" + t.mines, 0) : "") +
     `<div class="sbFoot"><span>MAX</span><b>${app.judge.maxCombo}</b></div>` +
-    (R.name !== "ITG" || judgeLevel !== 4 ? `<div class="sbRules">${R.name}${judgeLevel === 4 ? "" : " · J" + judgeLevel}</div>` : "");
+    (R.id !== RULESET_DEFAULT || judgeLevel !== 4 ? `<div class="sbRules">${R.name}${judgeLevel === 4 ? "" : " · J" + judgeLevel}</div>` : "");
 }
 
 // Skin overrides for judgment colours, keyed by the StepMania judgment name
@@ -14119,7 +14124,9 @@ function modsSyncUi() {
   $("modMineStyle").value = ["classic", "palette"].includes(mods.mineStyle) ? mods.mineStyle : "classic";
   $("modLaneFilter").value = mods.laneFilter in LANE_FILTER ? mods.laneFilter : "darker";
   $("modReact").checked = !!mods.react; $("modMines").checked = !!mods.noMines;
-  $("modRules").value = RULESETS[mods.rules] ? mods.rules : RULESET_DEFAULT; $("modNoFail").checked = !!mods.noFail;
+  if (mods.rules === "itg") mods.rules = RULESET_DEFAULT;
+  if (mods.rulesKb === "itg") mods.rulesKb = "j4";
+  $("modRules").value = (RULESETS[mods.rules] && mods.rules !== "itg") ? mods.rules : RULESET_DEFAULT; $("modNoFail").checked = !!mods.noFail;
   $("modRulesKb").value = kbJ4() ? "j4" : mods.rulesKb;
   $("modNotes").value = mods.notes === "bars" ? "bars" : "theme";
   $("modPrac").checked = practice.on;
@@ -14208,12 +14215,12 @@ function avClockMigrate(lat) {
   } else modsSave();
 }
 for (const R of Object.values(RULESETS)) {
-  if (R.id === "etterna") continue;   // Wife3 is keyboard-chart only: Etterna's real-time offsets and J1-J3 = J4 ride on etternaTiming (15)
+  if (R.id === "etterna" || R.id === "itg") continue;   // StepMania 5 is the default; ITG star grades removed from UI
   const o = document.createElement("option"); o.value = R.id; o.textContent = R.label; o.title = R.source;
   $("modRules").appendChild(o);
 }
 function rulesSet(id) {   // switching rules restarts the tally (windows and points differ); boards are per rule set
-  mods.rules = RULESETS[id] ? id : RULESET_DEFAULT; modsSave();
+  mods.rules = (RULESETS[id] && id !== "itg") ? id : RULESET_DEFAULT; modsSave();
   if (app.chart) { resetJudgements(audio.playing ? audio.now() : audio.pausedAt); side.key = null; updateBestTag(); }
   updateScoreBox();
 }
@@ -14226,6 +14233,7 @@ $("modRules").addEventListener("change", () => rulesSet($("modRules").value));
   add("j4", "Etterna J4 (default)", "Etterna's Wife3 scoring at judge 4: every tap scores by its exact offset (2 points max, miss -5.5, mine -7, hold drop -4.5), real-time offsets at any rate");
   add("pad", "same as pad charts", "whatever rules and judge level pad charts use");
   for (const R of Object.values(RULESETS)) {
+    if (R.id === "itg") continue;
     if (R.id === "sm5") add(R.id, "StepMania 5 % (points per window, not Wife3)", "SM5 PercentScoreWeight 3 / 2 / 1 / 0 per judgment with Etterna's J4 timing: the scoring the old 'Etterna J4' used; its saved scores stay here");
     else if (R.id === "etterna") add(R.id, "Etterna Wife3 at the judge level below", R.source);
     else add(R.id, R.label, R.source);
