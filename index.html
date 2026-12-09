@@ -4324,9 +4324,6 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   #libTab {
     display: none !important;
   }
-  #keysBtn {
-    display: none !important;
-  }
 
   /* Legacy #library stays hidden unless explicitly opened (e.g. + Generate or Q fallback) */
   body.hasLibrary #library {
@@ -6142,7 +6139,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <option value="shuffle">shuffle folder</option>
       <option value="library">shuffle library</option>
     </select></label>
-  <button id="keysBtn" title="configure play-mode keys (keyboard + gamepad / dance pad)">keys</button>
+  <button id="keysBtn" title="Configure play-mode keys (keyboard + gamepad / dance pad)">&#9000; Keys</button>
   <button id="stageBtn" type="button" class="tbStageBtn" hidden title="Swap stage backdrop (click for next stage)"><span class="tbStageIco" aria-hidden="true">&#9672;</span><span id="stageBtnName">Stage</span></button>
   <button id="swipeBtn" hidden aria-pressed="false" title="save this song + chart to the swipe file (Y)">♥</button>
   <button id="ghostBtn" type="button" class="tbIconBtn" aria-pressed="false" title="Ghost mode: hide menus to view the stage (G)"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10s2.8-4.5 7-4.5S17 10 17 10s-2.8 4.5-7 4.5S3 10 3 10z"/><circle cx="10" cy="10" r="2.2"/></svg></button>
@@ -6461,7 +6458,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
         <select id="mugenSfxSel" class="mini"><option value="off">off</option></select>
         <span class="sHelp">Plays decoded PCM WAV cues from an imported .snd file.</span></div>
       <div class="mpRow" title="Arcade bezel &amp; play-area contrast frame over MUGEN stages"><span>playfield frame</span>
-        <select id="mugenPlayfieldSel" class="mini"><option value="auto">auto (theme)</option><option value="arcade">arcade cabinet</option><option value="sf">street fighter</option><option value="kof">king of fighters</option><option value="mvc2">hyper crossover</option><option value="minimal">minimal glass</option></select>
+        <select id="mugenPlayfieldSel" class="mini"><option value="auto">auto (theme)</option><option value="arcade">arcade cabinet</option><option value="sf">SF</option><option value="kof">KOF</option><option value="mvc2">MVC2</option><option value="minimal">minimal glass</option></select>
         <span class="sHelp">Select a fighting-cabinet frame or let the active theme style the play area.</span></div>
       <div class="mpRow" title="Save, rename, load, and delete custom MUGEN fighting world loadouts in localStorage"><span>world presets</span>
         <div class="sCtl"><select id="mugenPresetSel" class="mini"><option value="">(presets)</option></select>
@@ -6955,7 +6952,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
           <button id="qsFlashBtn" type="button" class="qsPill">Reduced flashing: Off</button>
           <button id="qsSyncBtn" type="button" class="qsPill" title="Tap any key to 12 clicks to auto-calibrate audio offset">Tap Sync</button>
         </div>
-        <div class="qsFoot">Space play/pause &nbsp;·&nbsp; F2 songs &nbsp;·&nbsp; <span id="keyHint">arrows / WASD / IJKL</span> &nbsp;·&nbsp; Drop any folder</div>
+        <div class="qsFoot">Space play/pause &nbsp;·&nbsp; F2 songs &nbsp;·&nbsp; <span id="keyHint">D F J K / arrows</span> &nbsp;·&nbsp; Drop any folder</div>
       </div>
       <div class="qsPane" data-qpane="songs" hidden>
         <div class="qsSongsSplit">
@@ -6992,7 +6989,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
         <ul class="qsGuideList">
           <li><b>Play right away:</b> Hit <b>Play Now</b> or pick a demo chart in <b>Songs</b> to test scroll speed, timing, and themes.</li>
           <li><b>Bring your own StepMania / Etterna / ITG or Clone Hero songs:</b> Tap <b>Songs &rarr; + Add Songs</b> (or <b>Packs &rarr; + add songs</b>) anytime — even after you leave the intro. On <b>Android &amp; iPhone</b>, pick a <b>.zip</b> song or pack (mobile browsers don't support folder uploads) or select chart + audio files together. On desktop, dragging a folder or <b>.zip</b> onto the window also adds every song straight into <b>My Songs</b>. Everything stays 100% local in your browser.</li>
-          <li><b>Controls:</b> Arrow keys, <b>WASD</b>, or <b>IJKL</b> — or plug in a USB dance pad / gamepad and bind it in <b>Setup &rarr; Controls</b>.</li>
+          <li><b>Controls:</b> <b>D F J K</b> (Left, Down, Up, Right) or Arrow keys — or click <b>Keys</b> in the top bar anytime to rebind keyboard or USB dance pad / gamepad controls.</li>
           <li><b>Shortcuts:</b> <b>Space</b> play/pause &middot; <b>1&ndash;8</b> or <b>T</b> hot-swap themes mid-song &middot; <b>F2</b> songs &middot; <b>Esc</b> close menus.</li>
           <li><b>Visuals &amp; Saves:</b> Switch between <b>42 themes</b> and <b>MilkDrop</b> presets in <b>Setup &rarr; Look &amp; Backdrop</b>. Scores &amp; settings save locally (export backups under <b>Setup &rarr; Tools</b>).</li>
         </ul>
@@ -13463,16 +13460,15 @@ function updateUiAutoHide() { // called every frame from render()
 }
 
 /* ---- play-mode key bindings (customizable, persisted) ---- */
-// Three default binding sets are active simultaneously: WASD, arrow keys and
-// IJKL (home-row style: J left, K down, I up, L right). Bindings only fire in
-// play mode; transport keys keep priority (Space = play/pause always; ←/→
-// seek only OUTSIDE play mode — a bound key never seeks while it is gameplay).
+// Default bindings: D F J K (left, down, up, right) + arrow keys + standard
+// gamepad d-pad. Bindings only fire in play mode; transport keys keep priority
+// (Space = play/pause always; ←/→ seek only OUTSIDE play mode).
 const DEFAULT_BINDS = [   // keyboard + standard-mapping gamepad d-pad (GP12-15)
-  ["KeyA", "ArrowLeft",  "KeyJ", "GP14", "GPAX0-"],   // lane 0: left
-  ["KeyS", "ArrowDown",  "KeyK", "GP13", "GPAX1+"],   // lane 1: down
-  ["KeyW", "ArrowUp",    "KeyI", "GP12", "GPAX1-"],   // lane 2: up
-  ["KeyD", "ArrowRight", "KeyL", "GP15", "GPAX0+"],   // lane 3: right
-  ["KeyR"],                                            // row 4: restart chart
+  ["KeyD", "ArrowLeft",  "GP14", "GPAX0-"],   // lane 0: left
+  ["KeyF", "ArrowDown",  "GP13", "GPAX1+"],   // lane 1: down
+  ["KeyJ", "ArrowUp",    "GP12", "GPAX1-"],   // lane 2: up
+  ["KeyK", "ArrowRight", "GP15", "GPAX0+"],   // lane 3: right
+  ["KeyR"],                                    // row 4: restart chart
 ];
 const LANE_LABELS = ["Left", "Down", "Up", "Right", "Restart"];
 const RESTART_ROW = 4;
@@ -13483,7 +13479,7 @@ const RESTART_ROW = 4;
 const ACTION_ROW = 5;
 const BIND_ACTIONS = [
   { id: "theme", group: "Theme", label: "Next theme", def: ["KeyT"], run: () => { paletteStep(1); } },
-  { id: "milkFav", group: "MilkDrop bar", label: "Favourite", def: ["KeyF"], milk: true, run: () => milkFavToggle() },
+  { id: "milkFav", group: "MilkDrop bar", label: "Favourite", def: [], milk: true, run: () => milkFavToggle() },
   { id: "milkRand", group: "MilkDrop bar", label: "Random", def: ["KeyG"], milk: true, run: () => milkRandom() },
   { id: "milkFwd", group: "MilkDrop bar", label: "Next", def: ["KeyN"], milk: true, run: () => milkFwd() },
   { id: "milkBack", group: "MilkDrop bar", label: "Previous", def: ["KeyB"], milk: true, run: () => milkBack() },
@@ -13587,10 +13583,10 @@ function keyLabel(code) {
 }
 function updateKeyHint() {
   const el = $("keyHint");
-  if (el && kbChart()) el.textContent = JSON.stringify(kbBinds) === JSON.stringify(KB_DEFAULT_BINDS) ? "D F J K (+ pad keys)" : "custom (see keys panel)";
+  if (el && kbChart()) el.textContent = JSON.stringify(kbBinds) === JSON.stringify(KB_DEFAULT_BINDS) ? "D F J K (+ arrows / pad)" : "custom (see Keys)";
   else if (el) el.textContent =
     JSON.stringify(keyBinds) === JSON.stringify(DEFAULT_BINDS)
-      ? "arrows / WASD / IJKL" : "custom (see keys panel)";
+      ? "D F J K / arrows" : "custom (see Keys)";
 }
 // Keys & pad: which keys play which chart type, in plain words, and what each
 // type turns off (kpTypeInfo, above the rows)
@@ -13599,7 +13595,7 @@ function renderTypeInfo() {
   if (!box) return;
   box.innerHTML = "";
   const p = document.createElement("div"); p.className = "kpNote";
-  p.textContent = "Pad keys (arrows / WASD / IJKL, dance pad) win on pad charts; keyboard lanes (D F J K) win on keyboard charts.";
+  p.textContent = "Default lanes are D F J K (Left, Down, Up, Right) + Arrow keys + dance pad across all charts.";
   box.appendChild(p);
   if (bindConflicts(false).length) {
     const b = document.createElement("button"); b.type = "button"; b.id = "kpFreeKb"; b.className = "kpBig";
@@ -18001,22 +17997,22 @@ const THEME_SLOT_INFO = {
 // title = the full name for the hover tooltip. Ids (keys) never change:
 // saved settings, bindings and theme folders refer to them.
 const THEME_DEFS = {
-  sor:   { name: "sor", title: "streets of rage", parts: { panel: "sor", open: "sor", ambient: "sor" }, text: { milestone: "RAGE!", record: "HIGH SCORE!" } },
+  sor:   { name: "sor", title: "SOR", parts: { panel: "sor", open: "sor", ambient: "sor" }, text: { milestone: "RAGE!", record: "HIGH SCORE!" } },
   hacktheplanet: { name: "htp", title: "hack the planet", parts: { font: "hacktheplanet", panel: "hacktheplanet", open: "hacktheplanet", select: "hacktheplanet", combo: "hacktheplanet", grade: "hacktheplanet", beam: "hacktheplanet", ambient: "hacktheplanet" },
                    text: { milestone: "ROOT ACCESS", record: "THE GIBSON" },
                    // quant colours 4th..64th: magenta, electric cyan, violet, gold, mint, amber, ice blue, crisp terminal white (all >= 6.8:1 on dark void)
                    notes: ["#ff4fd8", "#38f5ff", "#b87cff", "#ffe054", "#66ffb2", "#ff8e53", "#7cb8ff", "#e2fff8"] },   // fx: 53-fx-street-gibson.js
   qtile: { name: "qt", title: "qtile", parts: { open: "qtile" } },
-  pso:   { name: "pso", title: "phantasy star online", parts: { font: "pso", panel: "pso", open: "pso", select: "pso", combo: "pso", grade: "pso", beam: "pso", ambient: "pso" },
+  pso:   { name: "pso", title: "PSO", parts: { font: "pso", panel: "pso", open: "pso", select: "pso", combo: "pso", grade: "pso", beam: "pso", ambient: "pso" },
            text: { milestone: "PHOTON BLAST", record: "RARE DROP!" },
            // quant colours 4th..64th: photon red, photon blue, violet, gold, photon white, green, amber, steel (all >= 8:1 on near-black)
            notes: ["#ff6b8b", "#56d4ff", "#c894ff", "#ffd75e", "#eef8ff", "#62f5a8", "#ffa048", "#b0c8e8"] },   // fx: 57-fx-pso.js
-  sa2:   { name: "sa2", title: "sonic adventure 2", parts: { font: "sa2", panel: "sa2", open: "sa2", combo: "sa2", grade: "sa2", ambient: "sa2" }, text: { milestone: "WAY PAST COOL!", record: "NEW RECORD!" } },
-  jsrf:  { name: "jsrf", title: "jet set radio future", parts: { font: "jsrf", panel: "jsrf", open: "jsrf", select: "jsrf", combo: "jsrf", grade: "jsrf", beam: "jsrf", ambient: "jsrf" },
+  sa2:   { name: "sa2", title: "SA2", parts: { font: "sa2", panel: "sa2", open: "sa2", combo: "sa2", grade: "sa2", ambient: "sa2" }, text: { milestone: "WAY PAST COOL!", record: "NEW RECORD!" } },
+  jsrf:  { name: "jsrf", title: "JSRF", parts: { font: "jsrf", panel: "jsrf", open: "jsrf", select: "jsrf", combo: "jsrf", grade: "jsrf", beam: "jsrf", ambient: "jsrf" },
            text: { tag1: "DAYDAY", tag2: "DDR", milestone: "FUNKY!" },
            // quant colours 4th..64th: lime, caution orange, spray mint, can yellow, white, siren red, sky, haze tan (all >= 4.5:1 on the asphalt)
            notes: ["#b4f000", "#ff6a00", "#58f8b8", "#e8b828", "#f4f7e8", "#ff3b3b", "#4d7dff", "#a88868"] },   // fx: 64-fx-jsrf.js
-  mvc2:  { name: "mvc2", title: "marvel vs capcom 2", parts: { font: "mvc2", panel: "mvc2", open: "mvc2", select: "mvc2", combo: "mvc2", grade: "mvc2", beam: "mvc2", ambient: "mvc2" },
+  mvc2:  { name: "mvc2", title: "MVC2", parts: { font: "mvc2", panel: "mvc2", open: "mvc2", select: "mvc2", combo: "mvc2", grade: "mvc2", beam: "mvc2", ambient: "mvc2" },
            text: { milestone: "HYPER COMBO", record: "NEW RECORD" },
            // quant colours 4th..64th: gauge yellow, 1P red, 2P blue, super white, cream, violet, orange, cyan (all >= 6:1 on the select indigo)
            notes: ["#ffd400", "#ff5a5a", "#5b8cff", "#f8f8f8", "#fff4cc", "#a99bd6", "#ffa040", "#5ee6ff"] },   // fx: 65-fx-mvc2.js
@@ -18488,7 +18484,7 @@ function mixSync() {
     const lab = document.createElement("span"); lab.textContent = sl; lab.title = THEME_SLOT_INFO[sl];
     const se = document.createElement("select"); se.dataset.slot = sl; se.title = THEME_SLOT_INFO[sl];
     const add = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; se.appendChild(o); };
-    const lbl = v => (THEME_BUILTIN.has(v) && THEME_DEFS[v].name) || (THEME_DEFS[v] && THEME_DEFS[v].label) || v;   // built-in parts show the picker's short names (qtile -> qt), labelled folder themes their label (dreamcast -> DC)
+    const lbl = v => (THEME_DEFS[v] && (THEME_DEFS[v].label || THEME_DEFS[v].name)) || v;   // built-in and folder parts show short redacted labels (qtile -> qt, gameboy -> gb, dreamcast -> DC)
     add("", "theme's own (" + (base[sl] ? lbl(base[sl]) : "plain") + ")"); add("none", "plain");
     for (const v of [...opts[sl]].sort()) add(v, lbl(v));
     se.value = themeMix[sl] === undefined ? "" : themeMix[sl];
@@ -57351,14 +57347,15 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     return n;
   };
   const THEME_TITLES = {
-    neon: "Neon", templeos: "TempleOS", windows98: "Windows 98",
-    qtile: "Qtile", sor: "Streets of Rage", pso: "Phantasy Star Online",
-    sa2: "Sonic Adventure 2", "sa2-dark": "SA2 Dark Story",
-    jsrf: "Jet Set Radio Future", mvc2: "Marvel vs. Capcom 2",
-    sf: "Street Fighter", kof: "King of Fighters", mgs: "Metal Gear Solid",
-    gta: "Grand Theft Auto", "10chu": "Tenchu", ptr: "PaRappa the Rapper",
-    gm: "Ukulele Man", snes: "Super NES", xbox: "DayBox",
-    gameboy: "DayGB", dreamcast: "DayCast", "ai-slop": "AI Slop", "slop-mix": "Slop Mix",
+    neon: "Neon", templeos: "TempleOS", windows98: "W98",
+    qtile: "Qtile", sor: "SOR", pso: "PSO",
+    sa2: "SA2", "sa2-dark": "SA2 Dark",
+    jsrf: "JSRF", mvc2: "MVC2",
+    sf: "SF", kof: "KOF", mgs: "MGS",
+    gta: "GTA", "10chu": "10chu", ptr: "PTR",
+    gm: "Ukulele Man", snes: "SNES", xbox: "DayBox",
+    gameboy: "DayGB", dreamcast: "DayCast", banjo: "BK",
+    "ai-slop": "AI Slop", "slop-mix": "Slop Mix",
     disassembler: "Disassembler", "blank-stage": "Blank Stage",
     hacktheplanet: "Hack the Planet", geocities: "GeoCities",
     synthwave: "Synthwave", vaporwave: "Vaporwave",
@@ -57372,7 +57369,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
   function themeDisplayName(id) {
     if (THEME_TITLES[id]) return THEME_TITLES[id];
     const d = typeof THEME_DEFS === "object" && THEME_DEFS[id];
-    const raw = String((d && (d.title || d.name)) || id).replace(/[-_]+/g, " ").trim();
+    const raw = String((d && (d.label || d.name)) || id).replace(/[-_]+/g, " ").trim();
     return raw.replace(/\b[a-z]/g, ch => ch.toUpperCase());
   }
 

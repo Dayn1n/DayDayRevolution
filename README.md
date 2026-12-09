@@ -27,8 +27,8 @@ Everything runs **100% locally in your browser** — your songs never get upload
 ### 3. Controls & Shortcuts
 | Action | Default Keys |
 |---|---|
-| **Lanes (Left / Down / Up / Right)** | Arrow keys, `WASD`, or `IJKL` |
-| **Dance Pad / Gamepad** | Plug in and bind under **Setup → Controls** |
+| **Lanes (Left / Down / Up / Right)** | `D`, `F`, `J`, `K` or Arrow keys |
+| **Rebind Keys / Dance Pad** | Click **Keys** right in the top bar (or **Setup → Controls**) |
 | **Play / Pause** | `Space` |
 | **Song Browser** | `F2` |
 | **Hot-swap Themes Mid-Song** | `1`–`8` or `T` |
