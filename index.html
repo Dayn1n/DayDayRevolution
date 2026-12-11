@@ -3120,7 +3120,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.phoneLandscape #setupNav { display: none; }
   body.phoneLandscape #setupBody { padding: 8px 10px 12px; }
   body.phoneLandscape:not(.uiHidden) #scoreBox,
-  body.phoneLandscape:not(.uiHidden) #egGauge { display: none !important; }
+  body.phoneLandscape:not(.uiHidden) #egGauge,
+  body.phoneLandscape:not(.uiHidden) #autoBadge { display: none !important; }
   :root body.phoneLandscape #scoreBox {
     top: 8px; right: 8px; width: auto; min-width: 116px; max-width: 148px; padding: 6px 10px 5px;
   }
@@ -4325,18 +4326,30 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
 
   /* ---- 1. Full-Bleed Edge-to-Edge Stage (No Permanent Sidebar or Gutters) ---- */
   body {
+    position: relative;
     padding: 0 !important;
     gap: 0 !important;
     overflow: hidden;
   }
+  /* position: absolute (not fixed!) avoids creating a z-index:0 stacking context on #main,
+     so #photoWarn (z-index: 100) and #results (z-index: 46) layer cleanly above #topbar and #hud. */
   #main {
-    position: fixed;
+    position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     padding: 0 !important;
     gap: 0 !important;
     display: flex;
+  }
+  #results {
+    z-index: 46;
+  }
+  body:has(#results.on) #topbar,
+  body:has(#results.on) #hud,
+  body:has(#results.on) #quickDock {
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
   #stage {
     position: relative;
@@ -15156,6 +15169,8 @@ function modsSyncUi() {
   const lm = $("lifeMotifSel"); if (lm) lm.value = (typeof LIFE_MOTIFS !== "undefined" && LIFE_MOTIFS.includes(mods.lifeMotif)) ? mods.lifeMotif : "auto";
   ui.rate.value = mods.rate; ui.rateOut.textContent = mods.rate.toFixed(2) + "x";
   speedLabel();
+  if (typeof stylePresetSync === "function") stylePresetSync();
+  if (typeof window.qsSyncToggles === "function") window.qsSyncToggles();
 }
 function rebuildChart() { if (app.song && app.chartIdx >= 0) selectChart(app.chartIdx); }
 $("modsBtn").addEventListener("click", () => { setupGo("game"); modsSyncUi(); });   // setup > Gameplay tile
@@ -15170,6 +15185,7 @@ $("modScroll").addEventListener("change", () => {
   mods.scroll = SCROLL_LAYOUTS.includes($("modScroll").value) ? $("modScroll").value : "normal"; modsSave();
   scrollClasses();
   app.lifeBarY = null;   // re-anchor the bar to its mirrored home without easing across the field
+  if (typeof window.qsSyncToggles === "function") window.qsSyncToggles();
 });
 $("modLinks").addEventListener("change", () => {
   mods.jumpLinks = ["auto", "always", "off"].includes($("modLinks").value) ? $("modLinks").value : "auto"; modsSave();
@@ -15310,7 +15326,7 @@ function sfxBtnSync() { const b = $("libSfxBtn"); if (b) { b.textContent = mods.
 $("libSfxBtn").addEventListener("click", () => { mods.sfxMute = !mods.sfxMute; modsSave(); sfxBtnSync(); });
 sfxBtnSync();
 $("modUiSfx").addEventListener("input", () => { mods.uiSfx = +$("modUiSfx").value; modsSave(); uiSfx("select"); });
-$("modReduceFlash").addEventListener("change", () => { mods.reduceFlash = $("modReduceFlash").checked; modsSave(); });
+$("modReduceFlash").addEventListener("change", () => { mods.reduceFlash = $("modReduceFlash").checked; modsSave(); if (typeof window.qsSyncToggles === "function") window.qsSyncToggles(); });
 $("modHitFx").addEventListener("change", () => { mods.hitFx = $("modHitFx").value; modsSave(); });
 $("modBooster").addEventListener("change", () => { mods.booster = $("modBooster").checked; modsSave(); });
 if ($("lifeMotifSel")) $("lifeMotifSel").addEventListener("change", () => { mods.lifeMotif = $("lifeMotifSel").value; modsSave(); if (typeof lbApply === "function") lbApply(); });
@@ -15345,8 +15361,8 @@ $("modPrac").addEventListener("change", () => {
 $("modPracFrom").addEventListener("change", () => { practice.from = +$("modPracFrom").value || 1; practice.loops = 0; if (practice.on) practiceSeek(); else practiceSync(); });
 $("modPracTo").addEventListener("change", () => { practice.to = +$("modPracTo").value || 1; practice.loops = 0; if (practice.on) practiceSeek(); else practiceSync(); });
 $("modNames").addEventListener("change", () => { mods.names = $("modNames").value; modsSave(); updateScoreBox(); });
-$("modJudgeColors").addEventListener("change", () => { mods.judgeColors = $("modJudgeColors").value; modsSave(); stylePresetSync(); updateScoreBox(); });
-$("modJudgeFx").addEventListener("change", () => { mods.judgeFx = $("modJudgeFx").value; modsSave(); stylePresetSync(); });
+$("modJudgeColors").addEventListener("change", () => { mods.judgeColors = $("modJudgeColors").value; modsSave(); stylePresetSync(); updateScoreBox(); if (typeof window.qsSyncToggles === "function") window.qsSyncToggles(); });
+$("modJudgeFx").addEventListener("change", () => { mods.judgeFx = $("modJudgeFx").value; modsSave(); stylePresetSync(); if (typeof window.qsSyncToggles === "function") window.qsSyncToggles(); });
 $("modEarlyLate").addEventListener("change", () => { mods.earlyLate = $("modEarlyLate").value; modsSave(); });
 $("modErrorBar").addEventListener("change", () => { mods.errorBar = $("modErrorBar").value; modsSave(); });
 $("modErrorBarTicks").addEventListener("change", () => { mods.errorBarTicks = Number($("modErrorBarTicks").value) || 30; errBarReset(); modsSave(); });
@@ -34861,8 +34877,27 @@ function disDraw(g, L, w, h, el) {
 /* Compact always-visible resident Smelly inside the Disassembler scene so players immediately
  * see Smelly on both desktop (tucked in Symbol Tree's bottom-right corner) and mobile (clean
  * top-left IDE badge above receptors), stepping aside whenever the full #disSmelly pop-up is up. */
+function disEggsAllowed() {
+  if (typeof eggLevel === "function" && eggLevel() === "off") return false;
+  if (typeof eggMeterMode === "function" && eggMeterMode() === "off") return false;
+  return true;
+}
+function disOverlayElVisible(id) {
+  const e = document.getElementById(id);
+  if (!e || e.hidden || e.style.display === "none") return false;
+  const cs = getComputedStyle(e);
+  if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity <= 0.05) return false;
+  const r = e.getBoundingClientRect();
+  return r.width > 4 && r.height > 4;
+}
 function disSmellyPopupActive() {
-  return !!(typeof SMELLY === "object" && SMELLY.fig && SMELLY.fig.box && !SMELLY.fig.done);
+  return !!(typeof SMELLY === "object" && SMELLY.fig && SMELLY.fig.box && !SMELLY.fig.done && disOverlayElVisible("disSmelly"));
+}
+function disBonkPopupActive() {
+  return !!(typeof SMELLY === "object" && SMELLY.code && SMELLY.code.box && !SMELLY.code.done && disOverlayElVisible("disBonk"));
+}
+function disCatPopupActive() {
+  return !!(typeof DCAT === "object" && DCAT.cur && DCAT.cur.box && !DCAT.cur.done && disOverlayElVisible("disCat"));
 }
 function disStoryAct() {
   const idx = (typeof SMELLY === "object" && Number.isFinite(SMELLY.lastChapter))
@@ -34871,17 +34906,20 @@ function disStoryAct() {
   return (typeof SMELLY_STORY !== "undefined" && SMELLY_STORY[idx]) || { line: "this file is very stinky", short: ["[1/5] stinky file", "; 48MB invoice.iso"], note: "" };
 }
 function disDrawResidentSmelly(g, G, beat) {
-  if (disSmellyPopupActive() || G.bw < 130 || G.bh < 70) return;
+  if (!disEggsAllowed() || disSmellyPopupActive() || G.bw < 120 || G.bh < 48) return;
   const act = disStoryAct();
-  const fh = Math.max(44, Math.min(72, Math.round(G.bh * 0.52)));
-  const cardW = Math.round(fh * 0.88) + 18, cardH = fh + 28;
-  if (cardW > G.bw * 0.44 || cardH > G.bh - 6) return;
+  const compact = G.bh < 88 || G.bw < 230;
+  const padH = compact ? 16 : 28;
+  const fh = Math.max(26, Math.min(72, Math.min(G.bh - padH - 6, Math.round(G.bh * (compact ? 0.58 : 0.52)))));
+  const cardW = (compact ? Math.round(fh * 0.88) + 16 : Math.max(88, Math.round(fh * 0.88) + 26)), cardH = fh + padH;
+  if (cardW > G.bw * 0.48 || cardH > G.bh - 4) return;
   // Keep clear of #sideLife when it sits beside the left panes
   const sl = document.getElementById("sideLife");
   const slL = sl && sl.classList.contains("on") ? sl.getBoundingClientRect().left : Infinity;
-  const maxRight = Math.min(G.bx + G.bw - 6, slL - 8);
-  const cx = Math.max(G.bx + Math.round(G.bw * 0.48), Math.round(maxRight - cardW));
-  const cy = Math.round(G.by + Math.max(4, Math.min(G.bh - cardH - 4, G.bh * 0.12)));
+  const maxRight = Math.min(G.bx + G.bw - 5, slL - 8);
+  const cx = Math.max(G.bx + Math.round(G.bw * 0.44), Math.round(maxRight - cardW));
+  const cy = Math.round(G.by + Math.max(2, Math.min(G.bh - cardH - 2, G.bh * 0.10)));
+  if (typeof SMELLY === "object") SMELLY.resRect = [cx, cy, cardW, cardH];
   const rm = typeof mods === "object" && mods && mods.reduceFlash;
   const wv = rm ? 0 : Math.sin(beat * Math.PI * 2);
   g.save();
@@ -34890,14 +34928,19 @@ function disDrawResidentSmelly(g, G, beat) {
   g.lineWidth = 1;
   g.fillRect(cx, cy, cardW, cardH);
   g.strokeRect(cx + 0.5, cy + 0.5, cardW - 1, cardH - 1);
-  smellyFigure(g, cx + Math.round((cardW - fh * 0.6) / 2), cy + 3, fh, 0.72, wv);
+  g.beginPath(); g.rect(cx + 2, cy + 1, cardW - 4, cardH - 2); g.clip();
+  smellyFigure(g, cx + Math.round((cardW - fh * 0.6) / 2), cy + 2, fh, 0.72, wv);
   g.fillStyle = "#2f5fd0";
-  g.font = `700 ${Math.max(8, Math.min(10, Math.round(G.fs * 0.82)))}px ${DIS_MONO}`;
+  g.font = `700 ${Math.max(7.5, Math.min(10, Math.round(G.fs * 0.82)))}px ${DIS_MONO}`;
   g.textAlign = "center"; g.textBaseline = "bottom";
-  g.fillText("smelly", cx + cardW / 2, cy + cardH - 12);
-  g.fillStyle = "#3d4452";
-  g.font = `500 ${Math.max(7.5, Math.min(9, Math.round(G.fs * 0.72)))}px ${DIS_MONO}`;
-  g.fillText(act.short[0], cx + cardW / 2, cy + cardH - 2);
+  if (compact) {
+    g.fillText("smelly", cx + cardW / 2, cy + cardH - 3);
+  } else {
+    g.fillText("smelly", cx + cardW / 2, cy + cardH - 12);
+    g.fillStyle = "#3d4452";
+    g.font = `500 ${Math.max(7.5, Math.min(9, Math.round(G.fs * 0.72)))}px ${DIS_MONO}`;
+    g.fillText(act.short[0], cx + cardW / 2, cy + cardH - 2, cardW - 6);
+  }
   g.restore();
 }
 function disDrawMobileScene(g, L, w, h, el) {
@@ -34926,42 +34969,52 @@ function disDrawMobileScene(g, L, w, h, el) {
 }
 function disDrawMobileSmellyBar(g, C) {
   // Drawn on the playfield canvas (above slop-veil so it stays crisp and bright!) during active play (uiHidden)
-  // so it never sits behind #topbar / #hud when menus are visible.
+  // so it never sits behind #topbar / #hud when menus are visible, and yields cleanly to #disSmelly / #disCat / expanded SONG INFO.
   const vw = innerWidth || C.FW || 412;
-  const codeUp = !!(typeof SMELLY === "object" && SMELLY.code && SMELLY.code.box && !SMELLY.code.done);
-  if (vw >= 700 || disSmellyPopupActive() || codeUp) return;
+  if (vw >= 700 || !disEggsAllowed() || disSmellyPopupActive() || disBonkPopupActive() || disCatPopupActive()) return;
   if (!document.body || !document.body.classList.contains("uiHidden")) return;
   const dockEl = document.getElementById("playDock"), sbEl = document.getElementById("scoreBox");
+  const mhEl = document.getElementById("miniHud"), abEl = document.getElementById("autoBadge");
   const dockR = dockEl && getComputedStyle(dockEl).display !== "none" ? dockEl.getBoundingClientRect() : null;
   const sbR = sbEl && getComputedStyle(sbEl).display !== "none" ? sbEl.getBoundingClientRect() : null;
   let wx, wy, ww, wh, useWide;
   if (C.rev) {
     // Downscroll (receptors at bottom): #playDock & #scoreBox sit around top >= 80px,
-    // leaving y = 8..68 cleanly open along the top edge.
+    // leaving y = 8..68 cleanly open along the top edge (keep right clear if #touchPauseBtn is visible).
     const topLim = Math.min(
       dockR && dockR.width > 0 ? dockR.top : 80,
       sbR && sbR.width > 0 ? sbR.top : 80
     );
     wh = Math.min(48, Math.max(40, Math.round(topLim - 14)));
     if (wh < 38) return;
+    const tpBtn = document.getElementById("touchPauseBtn");
+    const tpR = tpBtn && getComputedStyle(tpBtn).display !== "none" ? tpBtn.getBoundingClientRect() : null;
+    const rightLim = tpR && tpR.width > 0 && tpR.top < 64 ? Math.round(tpR.left) - 8 : vw - 8;
     useWide = true;
     wx = 8 - C.SX;
     wy = -C.SY + 8;
-    ww = Math.min(284, vw - 16);
+    ww = Math.min(284, rightLim - 8);
   } else {
+    // Upscroll: yield cleanly when the player expands SONG INFO so the expanded card has full breathing room
+    if (mhEl && !mhEl.classList.contains("is-collapsed")) return;
     const recTopY = C.recY - (C.noteSize || 48) * 0.62;
-    const leftEdge = dockR && dockR.top < 60 && dockR.width > 0 ? Math.round(dockR.right) + 6 : 8;
+    let leftEdge = dockR && dockR.top < 60 && dockR.width > 0 ? Math.round(dockR.right) + 6 : 8;
+    if (abEl && getComputedStyle(abEl).display !== "none") {
+      const abR = abEl.getBoundingClientRect();
+      if (abR.width > 0 && abR.top < 60) leftEdge = Math.max(leftEdge, Math.round(abR.right) + 6);
+    }
     const rightEdge = sbR && sbR.top < 60 && sbR.width > 0 ? Math.round(sbR.left) - 6 : vw - 8;
     const topY = -C.SY + 6;
     const belowDockY = dockR && dockR.top < 60 ? Math.round(dockR.bottom - C.SY) + 5 : topY;
-    // Prefer wide bar right below SONG INFO (x=8..rightEdge) when there is >= 52px before receptors; else tuck neatly between SONG INFO and Score
+    // Prefer wide bar right below SONG INFO (x=8..rightEdge) when there is >= 52px before receptors; else tuck strictly within [leftEdge..rightEdge]
     useWide = (recTopY - belowDockY) >= 52 && (rightEdge - 8) >= 200;
+    if (!useWide && (rightEdge - leftEdge) < 136) return;
     wx = (useWide ? 8 : leftEdge) - C.SX;
     wy = useWide ? belowDockY : topY;
-    ww = useWide ? Math.min(284, rightEdge - 8) : Math.max(128, rightEdge - leftEdge);
+    ww = useWide ? Math.min(284, rightEdge - 8) : Math.min(220, rightEdge - leftEdge);
     wh = useWide ? Math.min(54, Math.max(46, Math.round(recTopY - wy - 6))) : Math.min(52, Math.max(44, Math.round(recTopY - wy - 6)));
   }
-  if (ww < 110 || wh < 38) return;
+  if (ww < 120 || wh < 38) return;
   const act = disStoryAct(), beat = disBeat(performance.now() / 1000);
   const rm = typeof mods === "object" && mods && mods.reduceFlash;
   const pulse = SMELLY.last && (performance.now() - SMELLY.last.at) < 1200 && !rm ? Math.sin((performance.now() - SMELLY.last.at) / 1200 * Math.PI) : 0;
@@ -55696,6 +55749,11 @@ function touchSync() {
     tp.el.classList.toggle("is-active", can);
     if (!can) touchClearAll();
   }
+  const pb = tp.pauseBtn;
+  if (pb) {
+    const showPause = !!(can && typeof uiHiddenState !== "undefined" && uiHiddenState);
+    if (pb.hidden === showPause) pb.hidden = !showPause;
+  }
   const rf = !!(typeof mods === "object" && mods && mods.reduceFlash);
   tp.el.classList.toggle("is-noflash", rf);
   if (can) touchSyncLayout();
@@ -55797,6 +55855,19 @@ function touchMountStyle() {
     "#touchLanes .tlLane.is-down { opacity: 1; transition: none; }",
     "html.reduceFlash #touchLanes .tlLane,",
     "#touchLanes.is-noflash .tlLane { opacity: 0 !important; transition: none !important; }",
+    "#touchPauseBtn {",
+    "  position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 22;",
+    "  min-width: 38px; height: 30px; min-height: 30px; padding: 0 11px; border-radius: 999px;",
+    "  display: inline-flex; align-items: center; justify-content: center;",
+    "  background: rgba(14, 17, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.18);",
+    "  color: rgba(255, 255, 255, 0.88); font: 700 11px/1 system-ui, sans-serif; letter-spacing: 1.5px;",
+    "  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); cursor: pointer;",
+    "  touch-action: manipulation; -webkit-tap-highlight-color: transparent;",
+    "}",
+    "#touchPauseBtn::after { display: none !important; }",
+    "#touchPauseBtn[hidden] { display: none !important; }",
+    "body.phonePortrait.scrollRev #touchPauseBtn { left: auto; right: 8px; transform: none; }",
+    "body.phoneLandscape #touchPauseBtn { top: auto; bottom: 8px; left: 144px; transform: none; }",
   ].join("\n");
   document.head.appendChild(st);
 }
@@ -55814,6 +55885,29 @@ function touchMountOverlay() {
     }
     document.body.appendChild(root);
   }
+  let pBtn = document.getElementById("touchPauseBtn");
+  if (!pBtn) {
+    pBtn = document.createElement("button");
+    pBtn.type = "button";
+    pBtn.id = "touchPauseBtn";
+    pBtn.hidden = true;
+    pBtn.textContent = "❚❚";
+    pBtn.title = "Pause / show controls";
+    pBtn.setAttribute("aria-label", "Pause song");
+    const onPauseTap = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      touchClearAll();
+      if (typeof pokeUi === "function") pokeUi();
+      const playEl = $("playBtn");
+      if (playEl && !playEl.disabled && typeof audio === "object" && audio && audio.playing) playEl.click();
+      touchSync();
+    };
+    pBtn.addEventListener("touchstart", onPauseTap, { passive: false });
+    pBtn.addEventListener("click", onPauseTap);
+    document.body.appendChild(pBtn);
+  }
+  tp.pauseBtn = pBtn;
   tp.el = root;
   tp.lanes = [...root.querySelectorAll(".tlLane")];
   root.addEventListener("touchstart", touchOnStart, { passive: false });
@@ -61110,6 +61204,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     qsSyncKeys();
     qdSync();
   }
+  window.qsSyncToggles = qsSyncToggles;
 
   function qsPickStarter() {
     if (typeof libAllPacks === "undefined" || !Array.isArray(libAllPacks)) return null;
@@ -61826,7 +61921,10 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     modAppear: "hidden sudden stealth fade",
     modMines: "remove mines disable",
     modReduceFlash: "photosensitivity seizure calm flash brightness comfort accessibility",
+    modTouchPlay: "touch lanes mobile phone screen tap multi-touch fingers pad",
     modOffset: "sync calibration lag latency speakers delay global offset",
+    modAssistTick: "assist tick clap metronome note rhythm audio sound cue",
+    modHitSound: "hit sound tap feedback drum keysound audio click",
     modRules: "itg ddr sm5 etterna ruleset timing window",
     modRulesKb: "keyboard rules wife3 j4",
     modJudge: "judge level timing strictness justice j1 j4 j9",
