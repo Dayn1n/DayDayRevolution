@@ -1466,36 +1466,38 @@
   @media (max-width: 1023px) { #sideLife.on, #sideBoard.on { display: none; } }
   #sideLife {
     right: calc(100% - var(--fieldL, 25%) + var(--hudGapL, 12px));   /* right edge --hudGapL left of the lanes (81: >= 16 px past the field, its frame and the judgment word) */
-    min-width: min(124px, calc(var(--fieldL, 25%) - var(--hudGapL, 12px) - 8px));
+    width: min(144px, calc(var(--fieldL, 25%) - var(--hudGapL, 12px) - 8px));
     max-width: calc(var(--fieldL, 25%) - var(--hudGapL, 12px) - 8px);
+    box-sizing: border-box;
     flex-direction: column; align-items: center; gap: 6px;
   }
   body.uiHidden #sideLife {
     position: fixed;
     right: calc(100vw - var(--hudFl, var(--fieldLv, 60vw)) + var(--hudGapL, 12px));
-    min-width: min(124px, calc(var(--hudFl, var(--fieldLv, 60vw)) - var(--hudGapL, 12px) - 12px));
+    width: min(144px, calc(var(--hudFl, var(--fieldLv, 60vw)) - var(--hudGapL, 12px) - 12px));
     max-width: calc(var(--hudFl, var(--fieldLv, 60vw)) - var(--hudGapL, 12px) - 12px);
   }
   #sideLife .slGrade {
-    font-family: var(--narrow); font-size: clamp(24px, 3.6vw, 48px); font-weight: 800; line-height: 1; white-space: nowrap;
+    font-family: var(--narrow); font-size: clamp(22px, 3vw, 40px); font-weight: 800; line-height: 1; white-space: nowrap;
+    height: 44px; width: 100%; display: flex; align-items: center; justify-content: center;
     transform: skewX(var(--skew));   /* the big grade keeps the arcade voice */
     text-shadow: 0 0 32px currentColor, 0 4px 18px rgba(0,0,0,.85);
   }
   #sideLife .slPct {
     margin-top: 2px;
-    font-size: 14px; font-weight: 700; color: var(--text);
+    font-size: 14px; font-weight: 700; line-height: 1.25; white-space: nowrap; color: var(--text);
     font-variant-numeric: tabular-nums; text-shadow: 0 2px 10px rgba(0,0,0,.9);
   }
   #sideLife .slMax {
     align-self: stretch; text-align: center;
     margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line);
-    font-size: 11px; font-weight: 800; letter-spacing: .16em;
-    text-transform: uppercase; opacity: .85;
+    font-size: 11px; font-weight: 800; line-height: 1.25; letter-spacing: .16em; white-space: nowrap;
+    text-transform: uppercase; opacity: .85; font-variant-numeric: tabular-nums;
     text-shadow: 0 2px 10px rgba(0,0,0,.9);
   }
   #sideLife .slLife {
     margin-top: 2px;
-    font-size: 10px; font-weight: 700; color: var(--dim);
+    font-size: 10px; font-weight: 700; line-height: 1.25; white-space: nowrap; color: var(--dim);
     letter-spacing: .2em; font-variant-numeric: tabular-nums;
   }
   /* vertical life gauge (life bar style "side gauge"): track + accent fill +
@@ -4470,7 +4472,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   #topbar select {
     height: 34px;
     min-height: 34px;
-    padding: 0 13px;
+    padding: 0 11px;
     border-radius: 999px !important;
     border: 1px solid var(--sg-glass-rim-soft) !important;
     background: var(--sg-glass-soft) !important;
@@ -4560,15 +4562,15 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     color: #f3f5f8;
   }
   #topbar #chartSel {
-    max-width: 210px;
-    min-width: 110px;
+    max-width: 176px;
+    min-width: 96px;
     text-overflow: ellipsis;
   }
   #topbar #seek {
     -webkit-appearance: none;
     appearance: none;
-    flex: 1 1 120px !important;
-    min-width: 72px !important;
+    flex: 1 1 88px !important;
+    min-width: 48px !important;
     height: 28px;
     margin: 0 6px;
     padding: 0 !important;
@@ -4625,8 +4627,9 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     align-items: center;
     justify-content: center;
   }
-  /* Keep desktop #scoreBox clear of the floating glass #topbar while paused */
-  body.hasSong:not(.uiHidden):not(.phonePortrait):not(.hudCompact):not(.phoneLandscape) #scoreBox {
+  /* Keep desktop #scoreBox pinned at top: 74px in BOTH paused and active play so
+     showing/hiding #topbar never causes a 62 px cascade jump across #scoreBox or canvas HUDs */
+  body.hasSong:not(.phonePortrait):not(.hudCompact):not(.phoneLandscape) #scoreBox {
     top: 74px;
   }
   #topbar #swipeBtn[hidden] {
@@ -10948,11 +10951,18 @@ function updateSideInfo() {
   ui.slMax.textContent = ag + " " + s.cur.toFixed(1) + "%";
   ui.slMax.style.color = acol;
   ui.slLife.textContent = Math.round(app.life * 100) + "%";
-  {   // grade stars must never spill the panel: 4 stars at 72px was 251px wide
-      // in a 107px panel at 1264 (container queries can't help - the panel is
-      // shrink-to-fit abs-pos, and container-type zeroes its width)
-    const gw = ui.slGrade.parentElement.clientWidth;
-    ui.slGrade.style.fontSize = Math.round(Math.min(72, Math.max(20, gw * 0.24))) + "px";
+  {   // Fit grade text cleanly inside #sideLife's fixed width without feeding back into panel size
+    const sl = ui.slGrade.parentElement;
+    const cs = getComputedStyle(sl);
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + 6;
+    const innerW = Math.max(72, sl.clientWidth - padX);
+    const gcs = getComputedStyle(ui.slGrade);
+    const m = updateSideInfo._m || (updateSideInfo._m = document.createElement("canvas").getContext("2d"));
+    const refPx = 40;
+    m.font = `${gcs.fontWeight || 800} ${refPx}px ${gcs.fontFamily || "sans-serif"}`;
+    const wRef = Math.max(1, m.measureText(String(gr || "A")).width);
+    const fitPx = Math.max(16, Math.min(40, Math.floor(refPx * Math.min(1, innerW / wRef))));
+    if (ui.slGrade._fs !== fitPx) { ui.slGrade._fs = fitPx; ui.slGrade.style.fontSize = fitPx + "px"; }
   }
   if ($("slGauge")) {   // side-gauge style: fill + danger tick (#slBarCv is painted per frame in drawLifeBar)
     const dz = rulesCurrent().life.danger;
@@ -33580,7 +33590,12 @@ function retroKeepBox(id) {
   const r = box(document.getElementById(id));
   if (id !== "miniHud") return r;
   const a = document.getElementById("autoBadge"), q = a && !a.hidden ? box(a) : null;
-  return r && q ? [Math.min(r[0], q[0]), Math.min(r[1], q[1]), Math.max(r[2], q[2]), Math.max(r[3], q[3])] : r || q;
+  let u = r && q ? [Math.min(r[0], q[0]), Math.min(r[1], q[1]), Math.max(r[2], q[2]), Math.max(r[3], q[3])] : r || q;
+  // On desktop play, reserve the steady bottom-left playDock footprint so toggling #miniHud on chrome hover never shifts bottom-left canvas art
+  if (u && retroField() && retroSteadyTop(innerWidth, innerHeight) > 0) {
+    u = [Math.min(u[0], 18), Math.min(u[1], innerHeight - 96), Math.max(u[2], 144), Math.max(u[3], innerHeight - 14)];
+  }
+  return u;
 }
 const _retroOb = { t: 0, w: 0, v: 0, list: [], chromeTop: 0, memo: new Map() };
 /** the panels' layout sizes at the last obstacle read by EITHER reader (this one or 56 consObstacles), and when: the
@@ -33599,14 +33614,37 @@ function retroObstacles(w) {
   }
   let chromeTop = 0;
   if (!document.body.classList.contains("uiHidden")) {
-    for (const id of ["topbar", "hud"]) {
+    for (const id of ["topbar", "hud", "editBar"]) {
       const b = retroKeepBox(id);
-      if (b && b[3] > 0) chromeTop = Math.max(chromeTop, Math.ceil(b[3] * k) + 8);
+      if (b && b[1] < innerHeight * 0.4 && b[3] > 0) chromeTop = Math.max(chromeTop, Math.ceil(b[3] * k) + 8);
     }
   }
   if (chromeTop !== _retroOb.chromeTop || JSON.stringify(list) !== JSON.stringify(_retroOb.list)) { _retroOb.v++; _retroOb.memo.clear(); }
   _retroOb.t = now; _retroOb.w = w; _retroOb.list = list; _retroOb.chromeTop = chromeTop; obSzRecord(now);
   return list;
+}
+/** stable desktop top clearance (px): always clears the floating #topbar (bottom 64 px + 10 px gap) so showing/hiding
+ *  chrome never shifts canvas HUD widgets up and down */
+function retroSteadyTop(w, h) {
+  return w >= 720 && h >= 600 && !document.body.classList.contains("phonePortrait") ? 74 : 0;
+}
+const _retroJz = { t: 0, w: 0, pal: "", scr: "", r: null };
+/** stable un-animated judgment band in scene px: uses static layout geometry (offsetTop/offsetHeight) instead of
+ *  animated getBoundingClientRect(), and never drops to null between notes so theme HUD pieces never bounce per hit */
+function retroJudgeZone(w) {
+  const now = performance.now(), F = retroField();
+  if (!F) return null;
+  const scr = typeof mods === "object" ? mods.scroll : "";
+  if (_retroJz.r && now - _retroJz.t < 400 && _retroJz.w === w && _retroJz.pal === curPalette && _retroJz.scr === scr) return _retroJz.r;
+  const e = document.getElementById("judgeBox"), st = document.getElementById("stage");
+  const k = w / (innerWidth || w), fs = e ? parseFloat(getComputedStyle(e).fontSize) || 52 : 52;
+  const cx = (F.l + F.r) / 2, half = Math.max((F.r - F.l) / 2, fs * 4) + 14;
+  const stTop = st ? st.getBoundingClientRect().top : SY;
+  const topCss = e ? stTop + e.offsetTop : stTop + (st ? st.clientHeight * 0.3 : innerHeight * 0.3);
+  const hCss = Math.max(e ? e.offsetHeight : 0, Math.round(fs * 1.25));
+  _retroJz.r = [cx - half, topCss * k - 8, cx + half, (topCss + hCss) * k + 8].map(v => Math.round(v / 8) * 8);
+  _retroJz.t = now; _retroJz.w = w; _retroJz.pal = curPalette; _retroJz.scr = scr;
+  return _retroJz.r;
 }
 const retroHit = (a, b, gap) => !!a && !!b && a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap && a[3] > b[1] - gap;
 /** margins beside the lanes: normally the theme os-window, but the actual field + 16 px while a MUGEN stage owns the backdrop */
@@ -33621,7 +33659,8 @@ function retroMargins(w, h) {
 function retroPlace(w, h, dw, dh, o) {
   const M = o.zone ? [o.zone] : retroMargins(w, h); if (!M) return null;
   const obs = retroObstacles(w);
-  const cTop = o.zone || document.body.classList.contains("uiHidden") ? 0 : Math.min(_retroOb.chromeTop || 0, Math.round(h * 0.28));
+  const liveTop = document.body.classList.contains("uiHidden") ? 0 : Math.min(_retroOb.chromeTop || 0, Math.round(h * 0.28));
+  const cTop = o.zone ? 0 : Math.max(retroSteadyTop(w, h), liveTop);
   const key = [w, h, Math.round(dw), Math.round(dh), JSON.stringify(M), o.side, o.only ? 1 : 0, o.y, o.top, o.bottom, cTop, JSON.stringify(o.avoid || [])].join("|");
   if (_retroOb.memo.has(key)) return _retroOb.memo.get(key);
   const avoid = obs.map(x => x.r).concat((o.avoid || []).filter(Boolean));
@@ -33869,7 +33908,8 @@ const W98_ICONS = [["folder", "My Songs"], ["folder", "Step Charts"], ["doc", "r
 const w98IconPx = h => Math.max(28, Math.round(h / 24));
 function w98DeskY(L, w, h, dh) {
   retroObstacles(w);
-  const cTop = document.body.classList.contains("uiHidden") ? 0 : Math.min(_retroOb.chromeTop || 0, Math.round(h * 0.28));
+  const liveTop = document.body.classList.contains("uiHidden") ? 0 : Math.min(_retroOb.chromeTop || 0, Math.round(h * 0.28));
+  const cTop = Math.max(retroSteadyTop(w, h), liveTop);
   const maxY = Math.max(8, h - (dh || 0) - w98TaskPx(h) - 8);
   return Math.min(maxY, Math.max(Math.round(L.y * h), cTop));
 }
@@ -37225,8 +37265,9 @@ const _consOb = { t: 0, w: 0, key: "", list: [] };
 function consObstacles(w) {
   const now = performance.now();
   if (now - _consOb.t < 400 && _consOb.w === w) return _consOb.list;
-  const k = w / (innerWidth || w), list = [];
-  for (const id of [...RETRO_KEEP, "library", "hud", "topbar", "barDrawer", "editBar", "results"]) {
+  const k = w / (innerWidth || w), list = [], inDeskPlay = !!retroField() && retroSteadyTop(w, innerHeight) > 0;
+  const ids = inDeskPlay ? [...RETRO_KEEP, "library", "barDrawer", "editBar", "results"] : [...RETRO_KEEP, "library", "hud", "topbar", "barDrawer", "editBar", "results"];
+  for (const id of ids) {
     const e = document.getElementById(id), b = e && (RETRO_KEEP.includes(id) ? retroKeepBox(id) : e.getBoundingClientRect());   // retroKeepBox: the readout + its AUTO PLAY badge
     if (!b || (Array.isArray(b) ? false : b.width <= 0 || b.height <= 0) || (id === "results" && !e.classList.contains("on")) || getComputedStyle(e).visibility === "hidden" || +getComputedStyle(e).opacity < 0.05) continue;
     const [l, tp, r, bt] = Array.isArray(b) ? b : [b.left, b.top, b.right, b.bottom];
@@ -37290,18 +37331,19 @@ function consDisjoint(list) {
 /** the largest square (side max..min px) on free screen: inside the margins beside the lanes window in play, anywhere
  *  off the panels in menus; scans out from the preferred centre (fx, fy screen fractions). Memoised per layout. */
 function consSquare(w, h, max, min, fx, fy, avoid) {
-  const M = retroMargins(w, h), obs = consObstacles(w), key = [w, h, max, min, fx, fy, M && M[0][1], M && M[1][0], _consOb.key, JSON.stringify(avoid || [])].join("|");
+  const M = retroMargins(w, h), obs = consObstacles(w), topMin = M ? Math.max(8, retroSteadyTop(w, h)) : 8;
+  const key = [w, h, max, min, fx, fy, topMin, M && M[0][1], M && M[1][0], _consOb.key, JSON.stringify(avoid || [])].join("|");
   if (_consPl.has(key)) return _consPl.get(key);
   const keep = obs.concat((avoid || []).filter(Boolean)), zones = M ? [M[0], M[1]] : [[8, w - 8]];
   let out = null;
   for (let S = Math.round(max); S >= min && !out; S = Math.floor(S * 0.88)) {
     for (const [a, b] of zones.slice().sort((p, q) => Math.abs((p[0] + p[1]) / 2 - fx * w) - Math.abs((q[0] + q[1]) / 2 - fx * w))) {
       if (b - a < S) continue;
-      const cx0 = Math.min(b - S / 2, Math.max(a + S / 2, fx * w)), cy0 = Math.min(h - 8 - S / 2, Math.max(8 + S / 2, fy * h));
+      const cx0 = Math.min(b - S / 2, Math.max(a + S / 2, fx * w)), cy0 = Math.min(h - 8 - S / 2, Math.max(topMin + S / 2, fy * h));
       for (let d = 0; d < Math.max(w, h) && !out; d += 16) {
         for (const [dx, dy] of d ? [[0, d], [0, -d], [d, 0], [-d, 0], [d, d], [-d, d], [d, -d], [-d, -d]] : [[0, 0]]) {
           const cx = cx0 + dx, cy = cy0 + dy, r = [cx - S / 2, cy - S / 2, cx + S / 2, cy + S / 2];
-          if (r[0] < a || r[2] > b || r[1] < 8 || r[3] > h - 8) continue;
+          if (r[0] < a || r[2] > b || r[1] < topMin || r[3] > h - 8) continue;
           if (!keep.some(q => retroHit(r, q, 8))) { out = r.map(Math.round); break; }
         }
       }
@@ -51120,15 +51162,7 @@ const tcSmudge = () => consCache("tcsmudge", () => { const c = retroCv(160, 160)
   gr.addColorStop(0, "rgba(4,6,11,0.86)"); gr.addColorStop(0.8, "rgba(4,6,11,0.78)"); gr.addColorStop(1, "rgba(4,6,11,0)"); d.fillStyle = gr; d.fillRect(0, 0, 160, 160); return c; });
 /** where the judgment word paints (its row, as wide as the longest word at its font size): front art steers clear of it.
  *  Re-read every 400 ms (one style read), rounded so the placer's memo holds */
-function tcJudgeZone(w) {
-  const now = performance.now(), F = retroField();
-  if (!F) return null;
-  if (_tcFt.jz && now - _tcFt.jzT < 400 && _tcFt.jzW === w) return _tcFt.jz;
-  const e = document.getElementById("judgeBox"), b = e && e.getBoundingClientRect(), k = w / (innerWidth || w);
-  const fs = e ? parseFloat(getComputedStyle(e).fontSize) || 52 : 52, cx = (F.l + F.r) / 2, half = Math.max((F.r - F.l) / 2, fs * 4) + 14;
-  _tcFt.jz = b && b.height > 0 ? [cx - half, b.top * k - 8, cx + half, b.bottom * k + 8].map(v => Math.round(v / 8) * 8) : null; _tcFt.jzT = now; _tcFt.jzW = w;
-  return _tcFt.jz;
-}
+function tcJudgeZone(w) { return retroJudgeZone(w); }
 RETRO_SCENE["tc-front"] = (g, L, w, h) => {
   const real = cv2Real(g);
   if (!real) { tcWarmJobs("front|" + Math.round(tcMarginRoom(w, h)), w, h, () => tcWarm(w, h)); return; }
@@ -53847,15 +53881,7 @@ function mgsCardRect(w) {
 /** the lane frame grown 10 px each side (+ the placer's 6 px gap = 16 px clear of the window) */
 function mgsFrameKeep(w, h) { const W = retroLayer("os-window"), B = W ? retroWin(W, w, h) : null; return B ? [B.x0 - 10, 0, B.x1 + 10, h] : null; }
 /** where the judgment word paints: front art steers clear of it (re-read every 400 ms, rounded so the placer's memo holds) */
-function mgsJudgeZone(w) {
-  const now = performance.now(), F = retroField();
-  if (!F) return null;
-  if (_mgFt.jz && now - _mgFt.jzT < 400 && _mgFt.jzW === w) return _mgFt.jz;
-  const e = document.getElementById("judgeBox"), b = e && e.getBoundingClientRect(), k = w / (innerWidth || w);
-  const fs = e ? parseFloat(getComputedStyle(e).fontSize) || 52 : 52, cx = (F.l + F.r) / 2, half = Math.max((F.r - F.l) / 2, fs * 4) + 14;
-  _mgFt.jz = b && b.height > 0 ? [cx - half, b.top * k - 8, cx + half, b.bottom * k + 8].map(v => Math.round(v / 8) * 8) : null; _mgFt.jzT = now; _mgFt.jzW = w;
-  return _mgFt.jz;
-}
+function mgsJudgeZone(w) { return retroJudgeZone(w); }
 const _mgHudNames = new Set(["camo index", "alert strip", "soliton radar", "codec hud", "equip slots"]);
 function mgsSolitonBase(W, H) {
   return consCache("mgsol|" + W + "|" + H, () => {
@@ -54912,15 +54938,7 @@ function sfMarginRoom(w, h) { const M = retroMargins(w, h); return M ? Math.max(
 const sfPhone = () => document.body.classList.contains("phonePortrait") || innerWidth < 600;
 const _sfFt = { t: 0 };
 /** where the judgment word paints: front art steers clear of it (re-read every 400 ms) */
-function sfJudgeZone(w) {
-  const now = performance.now(), F = retroField();
-  if (!F) return null;
-  if (_sfFt.jz !== undefined && now - _sfFt.jzT < 400 && _sfFt.jzW === w) return _sfFt.jz;
-  const e = document.getElementById("judgeBox"), b = e && e.getBoundingClientRect(), k = w / (innerWidth || w);
-  const fs = e ? parseFloat(getComputedStyle(e).fontSize) || 52 : 52, cx = (F.l + F.r) / 2, half = Math.max((F.r - F.l) / 2, fs * 4) + 14;
-  _sfFt.jz = b && b.height > 0 ? [cx - half, b.top * k - 8, cx + half, b.bottom * k + 8].map(v => Math.round(v / 8) * 8) : null; _sfFt.jzT = now; _sfFt.jzW = w;
-  return _sfFt.jz;
-}
+function sfJudgeZone(w) { return retroJudgeZone(w); }
 function sfCardRect(w) {
   const now = performance.now();
   if (_sfFt.cr !== undefined && now - _sfFt.crT < 400 && _sfFt.crW === w) return _sfFt.cr;
@@ -57103,14 +57121,7 @@ function kofCardRect(w) {
   return _kfFt.cr;
 }
 function kofFrameKeep(w, h) { const W = retroLayer("os-window"), B = W ? retroWin(W, w, h) : null; return B ? [B.x0 - 10, 0, B.x1 + 10, h] : null; }
-function kofJudgeZone(w) {
-  const now = performance.now(), F = retroField(); if (!F) return null;
-  if (_kfFt.jz && now - _kfFt.jzT < 400 && _kfFt.jzW === w) return _kfFt.jz;
-  const e = document.getElementById("judgeBox"), b = e && e.getBoundingClientRect(), k = w / (innerWidth || w);
-  const fs = e ? parseFloat(getComputedStyle(e).fontSize) || 52 : 52, cx = (F.l + F.r) / 2, half = Math.max((F.r - F.l) / 2, fs * 4) + 14;
-  _kfFt.jz = b && b.height > 0 ? [cx - half, b.top * k - 8, cx + half, b.bottom * k + 8].map(v => Math.round(v / 8) * 8) : null; _kfFt.jzT = now; _kfFt.jzW = w;
-  return _kfFt.jz;
-}
+function kofJudgeZone(w) { return retroJudgeZone(w); }
 function kofMarginRoom(w, h) { const M = retroMargins(w, h); return M ? Math.max(M[0][1] - M[0][0], M[1][1] - M[1][0]) : w * 0.4; }
 /** a dw x dh spot anywhere free in the margins (8 px steps, nearest to the y share fy), clear of avoid by 6 px: the
  *  calls' fallback when the three spots a margin offers are all taken (the chrome up: the library, the top bars, the
@@ -62366,14 +62377,14 @@ const gbpEggMin = (w, h) => w >= 1024 ? gbpBoxMin(h) : 1;
 (() => {
   const st = document.createElement("style");
   st.textContent = `
-  html.tfxOn.gbLanes body:not(.uiHidden) #sideLife { --gbG: min(calc(var(--fieldW, 300px) * 0.65 + 22px), max(12px, calc(var(--fieldL, 25%) - 168px)));
+  html.tfxOn.gbLanes:not(.gbWin) body:not(.uiHidden) #sideLife { --gbG: min(calc(var(--fieldW, 300px) * 0.65 + 22px), max(12px, calc(var(--fieldL, 25%) - 168px)));
     right: calc(100% - var(--fieldL, 25%) + var(--gbG)); max-width: calc(var(--fieldL, 25%) - var(--gbG) - 8px); }
-  html.tfxOn.gbLanes body:not(.uiHidden) #sideBoard { --gbG: min(calc(var(--fieldW, 300px) * 0.65 + 22px), max(12px, calc(100% - var(--fieldL, 25%) - var(--fieldW, 300px) - 168px)));
+  html.tfxOn.gbLanes:not(.gbWin) body:not(.uiHidden) #sideBoard { --gbG: min(calc(var(--fieldW, 300px) * 0.65 + 22px), max(12px, calc(100% - var(--fieldL, 25%) - var(--fieldW, 300px) - 168px)));
     left: calc(var(--fieldL, 25%) + var(--fieldW, 300px) + var(--gbG)); max-width: calc(100% - var(--fieldL, 25%) - var(--fieldW, 300px) - var(--gbG) - 8px); }
   html.tfxOn.gbLanes #sideBoard { translate: 0 var(--gbpBoardDy, 0px); }
-  html.tfxOn.gbLanes.gbWin body.uiHidden #sideLife { right: calc(100vw - var(--gbpWinL) + 18px); max-width: calc(var(--gbpWinL) - 30px); }
-  html.tfxOn.gbLanes.gbWin body.uiHidden #sideBoard { left: calc(var(--gbpWinR) + 18px); max-width: calc(100vw - var(--gbpWinR) - 30px); }
-  html.tfxOn.gbLanes.gbWin body.uiHidden:not(.hudCompact) #scoreBox { position: fixed; top: var(--gbpScoreTop, 12px); right: var(--gbpScoreR, 12px); }`;
+  html.tfxOn.gbLanes.gbWin #sideLife { position: fixed; right: calc(100vw - var(--gbpWinL) + 18px); max-width: calc(var(--gbpWinL) - 30px); }
+  html.tfxOn.gbLanes.gbWin #sideBoard { position: fixed; left: calc(var(--gbpWinR) + 18px); max-width: calc(100vw - var(--gbpWinR) - 30px); }
+  html.tfxOn.gbLanes.gbWin body:not(.hudCompact) #scoreBox { position: fixed; top: var(--gbpScoreTop, 74px); right: var(--gbpScoreR, 12px); }`;
   document.head.appendChild(st);
 })();
 const gbpLanes = { at: 0, dy: 0, win: "", hid: null, kick: 0, sc: "", due: false };
@@ -62397,9 +62408,9 @@ function gbpLanesFit(force) {
   // the score panel in play (the window rules): fixed to the viewport where the stage put it (12 px in from the stage's top
   // right), lifted over the combo box when the two would meet - the stage clips (overflow hidden), so a lift above its
   // top needs the viewport (lane gameboy-fixes: at 1366x768 the panel's last 20 px sat in the combo box)
-  if (win && hid && sc && !document.body.classList.contains("hudCompact")) {
+  if (win && sc && !document.body.classList.contains("hudCompact")) {
     const S = document.getElementById("stage").getBoundingClientRect(), h0 = sc.offsetHeight, x1 = S.right - 12, x0 = x1 - sc.offsetWidth;
-    let top = Math.round(S.top + 12);
+    let top = Math.max(retroSteadyTop(innerWidth, innerHeight) || 12, Math.round(S.top + 12));
     const cb = ui.comboBox && ui.comboBox.getBoundingClientRect();
     if (cb && cb.width > 0 && cb.left < x1 + 8 && cb.right > x0 - 8 && top + h0 + 8 > cb.top) top = Math.max(8, Math.floor(cb.top - 8 - h0));
     const v = top + "|" + Math.round(innerWidth - x1);
@@ -62753,43 +62764,58 @@ function hudClearSoon(ms, swap) { clearTimeout(hudClear.timer); hudClear.timer =
 function hudJudgeOver(fl, fr) {
   const jb = ui.judgeBox; let js = [];
   try { js = rulesCurrent().judgments.map(j => [j.key, judgeName(j)]).filter(x => x[1]); } catch (e) { js = [["W1", "Marvelous"], ["W2", "Perfect"], ["W3", "Great"]]; }
-  const tn = []; const tw = document.createTreeWalker(jb, NodeFilter.SHOW_TEXT);
-  for (let n = tw.nextNode(); n; n = tw.nextNode()) if (n.data.trim()) tn.push(n);
-  const sp = tn.length ? tn[tn.length - 1].parentElement : jb, cs = getComputedStyle(sp);
-  const key = [curPalette, innerWidth, innerHeight, Math.round(fr - fl), cs.font, cs.letterSpacing, cs.textTransform, jb.dataset.look || "", jb.dataset.fx || "", mods.judgeFx, tn.length,
-    sp.className, [...jb.children].map(c => c.className).join(","), js.join(), document.fonts ? document.fonts.status : ""].join("|");
-  const node = jb.firstChild;
-  if (key === hudClear.key && !(hudClear.est && node !== hudClear.node)) return hudClear.over;   // an estimate re-measures on the next word
-  hudClear.key = key; hudClear.node = node;
-  // the word in the box can be stale: a theme swap leaves the old look's word until the next judgment, and a word built
-  // for another look (the house look's stacked spans under a theme with a font part read as two words side by side):
-  // neither measures what the next judgment paints, so those take the estimate below until a new word is shown
+  const cs = getComputedStyle(jb);
+  const fx = typeof mods === "object" ? mods.judgeFx : "";
   const house = typeof judgeHouse === "function" && judgeHouse();
-  const stale = (hudClear.stale && node === hudClear.stale) || (tn.length && house !== !!jb.querySelector(".jh"));
-  if (!stale) hudClear.stale = null;
-  // measured before (a theme seen again at this size and look): no twin, no layout pass in the swap's wake
-  if (tn.length && !stale && hudClear.jm.has(key)) { hudClear.est = false; return (hudClear.over = hudClear.jm.get(key)); }
-  if (tn.length && !stale) {
-    const twin = jb.cloneNode(true); twin.classList.add("hcTwin"); twin.setAttribute("aria-hidden", "true");
-    const ttn = []; const w2 = document.createTreeWalker(twin, NodeFilter.SHOW_TEXT);
-    for (let n = w2.nextNode(); n; n = w2.nextNode()) if (n.data.trim()) ttn.push(n);
-    let w = 0;
-    jb.after(twin);
-    try {
-      for (const [tier, name] of js) { twin.dataset.tier = tier; for (const n of ttn) n.data = name;
-        const b = twin.getBoundingClientRect(); let l = b.left, r = b.right;   // the line's own box (pseudo marks in)
-        for (const n of ttn) { const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 0) { l = Math.min(l, q.left); r = Math.max(r, q.right); } }
-        w = Math.max(w, r - l); }
-    } finally { twin.remove(); }
-    if (w > 0) { hudClear.est = false; const o = (w - (fr - fl)) / 2 + 4;   // + 4: stroke / glow past the glyph box
-      if (hudClear.jm.size > 128) hudClear.jm.clear(); hudClear.jm.set(key, [o, o]); return (hudClear.over = [o, o]); }
+  const key = [curPalette, innerWidth, innerHeight, Math.round(fr - fl), cs.font, cs.letterSpacing, cs.textTransform, fx, house ? 1 : 0, js.join(), document.fonts ? document.fonts.status : ""].join("|");
+  if (key === hudClear.key && !hudClear.est) return hudClear.over;
+  hudClear.key = key;
+  if (hudClear.jm.has(key)) { hudClear.est = false; return (hudClear.over = hudClear.jm.get(key)); }
+  // Always measure via a hidden DOM twin matching showJudgeText's exact structure — even before hit #1 —
+  // so --hudGapL / --hudGapR never jump ~22 px when the first judgment lands mid-song.
+  const twin = jb.cloneNode(false);
+  twin.classList.add("hcTwin"); twin.setAttribute("aria-hidden", "true");
+  twin.classList.remove("pop", "hot");
+  const ttn = [];
+  if (fx === "stepgen") {
+    delete twin.dataset.look;
+    const s = document.createElement("span"); s.className = "jw"; s.textContent = "Marvelous"; twin.appendChild(s); ttn.push(s.firstChild);
+  } else if (house) {
+    delete twin.dataset.fx; twin.dataset.look = fx || "gloss";
+    const st = document.createElement("span"); st.className = "jh";
+    const w = document.createElement("span"); w.className = "jhw"; w.textContent = "Marvelous"; st.appendChild(w); twin.appendChild(st); ttn.push(w.firstChild);
+  } else if (fx === "classic") {
+    delete twin.dataset.fx; delete twin.dataset.look;
+    const s = document.createTextNode("Marvelous"); twin.appendChild(s); ttn.push(s);
+  } else {
+    delete twin.dataset.fx; delete twin.dataset.look;
+    const st = document.createElement("span"); st.className = "jws";
+    const w = document.createElement("span"); w.className = "jwl jwf"; w.textContent = "Marvelous"; st.appendChild(w); twin.appendChild(st); ttn.push(w.firstChild);
   }
-  // no word on screen yet: the widest name in the box's font, a skew / stroke allowance on top (the first judgment re-measures)
+  let w = 0;
+  jb.after(twin);
+  try {
+    for (const [tier, name] of js) {
+      twin.dataset.tier = tier;
+      if (fx === "stepgen") twin.dataset.fx = tier;
+      for (const n of ttn) n.data = name;
+      const b = twin.getBoundingClientRect(); let l = b.left, r = b.right;
+      for (const n of ttn) { const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 0) { l = Math.min(l, q.left); r = Math.max(r, q.right); } }
+      w = Math.max(w, r - l);
+    }
+  } finally { twin.remove(); }
+  if (w > 0) {
+    hudClear.est = false;
+    const o = (w - (fr - fl)) / 2 + 4;   // + 4: stroke / glow past the glyph box
+    if (hudClear.jm.size > 128) hudClear.jm.clear();
+    hudClear.jm.set(key, [o, o]);
+    return (hudClear.over = [o, o]);
+  }
   const g = hudJudgeOver._g || (hudJudgeOver._g = document.createElement("canvas").getContext("2d")); g.font = cs.font;
   const ls = parseFloat(cs.letterSpacing) || 0, fs = parseFloat(cs.fontSize) || 52;
-  let w = 0; for (let [, t] of js) { t = cs.textTransform === "uppercase" ? String(t).toUpperCase() : String(t); w = Math.max(w, g.measureText(t).width + ls * t.length); }
-  w += fs * 0.3; hudClear.est = true;
-  const o = (w - (fr - fl)) / 2; return (hudClear.over = [o, o]);
+  let cw = 0; for (let [, t] of js) { t = cs.textTransform === "uppercase" ? String(t).toUpperCase() : String(t); cw = Math.max(cw, g.measureText(t).width + ls * t.length); }
+  cw += fs * 0.3; hudClear.est = true;
+  const o = (cw - (fr - fl)) / 2; return (hudClear.over = [o, o]);
 }
 (() => {   // the twin: hidden, the rest pose (no animation / transition), out of the way of everything else
   const st = document.createElement("style"); st.id = "hudClearCss";
@@ -62904,21 +62930,30 @@ function hudEggPlace(sb, sc, compact, dy) {
   const left0 = a.left - (hudClear.dx || 0), top0 = a.top - hudClear.dy, bot0 = a.bottom - hudClear.dy;   // the board with no step
   if (!(bot0 + dy + 8 > r.top && top0 + dy < r.bottom + 8)) return out;   // clear vertically already
   const b = sc && !compact ? sc.getBoundingClientRect() : null;
-  const q = v => Math.round(v), sk = [hudClearKey(), sb.children.length, q(left0), q(top0), q(a.height), [r.left, r.top, r.right, r.bottom].map(q).join(","), b ? [b.left, b.top, b.bottom].map(q).join(",") : "-"].join("|");
-  if (hudClear.egSpot && hudClear.egSpot.k === sk) {
-    out.dx = hudClear.egSpot.dx || 0;
-    if (hudClear.egSpot.dy !== null) out.dy = hudClear.egSpot.dy;
-    return out;
-  }
   const right0 = left0 + hudBoardWidest(sb, a.width);
-  const onScore = (d, dx = 0) => !!b && b.width > 0 && left0 + dx < b.right + HUD_CLEAR_GAP && right0 + dx > b.left - HUD_CLEAR_GAP && top0 + d < b.bottom + HUD_CLEAR_GAP && bot0 + d > b.top - HUD_CLEAR_GAP;
+  const onScore = (d, dx = 0, gap = HUD_CLEAR_GAP) => !!b && b.width > 0 && left0 + dx < b.right + gap && right0 + dx > b.left - gap && top0 + d < b.bottom + gap && bot0 + d > b.top - gap;
+  const onEgg = (d, dx = 0, gap = 4) => left0 + dx < r.right + gap && right0 + dx > r.left - gap && top0 + d < r.bottom + gap && bot0 + d > r.top - gap;
+  // Sticky placement per (theme, viewport, fieldW, uiHidden, scroll, row-count): never teleport #sideBoard
+  // mid-song over a 1-6 px text-width/height jitter as long as the chosen slot stays clear and in-viewport.
+  const bk = [hudClearKey(), sb.children.length].join("|");
+  if (hudClear.egSpot && hudClear.egSpot.bk === bk) {
+    const sdy = hudClear.egSpot.dy !== null ? hudClear.egSpot.dy : dy;
+    const sdx = hudClear.egSpot.dx || 0;
+    if (!onEgg(sdy, sdx, 4) && !onScore(sdy, sdx, 4) && top0 + sdy >= 4 && bot0 + sdy <= innerHeight - 4 && right0 + sdx <= innerWidth - 4) {
+      out.dx = sdx;
+      if (hudClear.egSpot.dy !== null) out.dy = hudClear.egSpot.dy;
+      return out;
+    }
+  }
   const up12 = Math.floor(r.top - 12 - bot0), down12 = Math.ceil(r.bottom + 12 - top0);
   const up = Math.floor(r.top - 8 - bot0), down = Math.ceil(r.bottom + 8 - top0);
   let pick = null, pickDx = 0;
-  if (!onScore(up12) && top0 + up12 >= 8) pick = up12;
-  else if (!onScore(up) && top0 + up >= 8) pick = up;
-  else if (!onScore(down12) && bot0 + down12 <= innerHeight - 8) pick = down12;
+  // Prefer anchoring BELOW #egGauge when it fits: its top edge is anchored to #egGauge's fixed bottom
+  // (immune to board height jitter) and stays completely away from top-right #scoreBox.
+  if (!onScore(down12) && bot0 + down12 <= innerHeight - 8) pick = down12;
   else if (!onScore(down) && bot0 + down <= innerHeight - 8) pick = down;
+  else if (!onScore(up12) && top0 + up12 >= 8) pick = up12;
+  else if (!onScore(up) && top0 + up >= 8) pick = up;
   else {   // try clearing both egGauge and #scoreBox cleanly, else shift right beside #egGauge
     const upBoth = b ? Math.floor(Math.min(r.top - 12, b.top - HUD_CLEAR_GAP) - bot0) : up;
     const downBoth = b ? Math.ceil(Math.max(r.bottom + 12, b.bottom + HUD_CLEAR_GAP) - top0) : down;
@@ -62940,7 +62975,7 @@ function hudEggPlace(sb, sc, compact, dy) {
       pick = downScore; pickDx = candDx;
     }
   }
-  hudClear.egSpot = { k: sk, dy: pick, dx: pickDx };
+  hudClear.egSpot = { bk, dy: pick, dx: pickDx };
   out.dx = pickDx;
   if (pick !== null) out.dy = pick;
   return out;
@@ -72580,13 +72615,7 @@ function ptrFinaleArt(W) {
     c.words = "TRUST THE RHYTHM!"; return c; });
 }
 /** where the judgment word paints / the lane frame / the results card: front art steers clear */
-function ptrJudgeZone(w) {
-  const now = performance.now(), F = retroField(); if (!F) return null;
-  if (_ptFt.jz && now - _ptFt.jzT < 400 && _ptFt.jzW === w) return _ptFt.jz;
-  const e = document.getElementById("judgeBox"), b = e && e.getBoundingClientRect(), k = w / (innerWidth || w), fs = e ? parseFloat(getComputedStyle(e).fontSize) || 52 : 52, cx = (F.l + F.r) / 2, half = Math.max((F.r - F.l) / 2, fs * 4) + 14;
-  _ptFt.jz = b && b.height > 0 ? [cx - half, b.top * k - 8, cx + half, b.bottom * k + 8].map(v => Math.round(v / 8) * 8) : null; _ptFt.jzT = now; _ptFt.jzW = w;
-  return _ptFt.jz;
-}
+function ptrJudgeZone(w) { return retroJudgeZone(w); }
 function ptrCardRect(w) {
   const now = performance.now();
   if (_ptFt.cr !== undefined && now - _ptFt.crT < 400 && _ptFt.crW === w) return _ptFt.cr;
@@ -76438,13 +76467,7 @@ function bjText(text, px, maxW, col, font, maxRows) {
 /* ------------------------------ the front: the duo, the jar, the frame, the pieces ------------------------------ */
 function bjRoom(w, h) { const M = retroMargins(w, h); return Math.max(140, M ? Math.max(M[0][1] - M[0][0], M[1][1] - M[1][0]) : w * 0.4); }   // never below 140: art sizes derive from it
 /** where the judgment word paints: front art steers clear */
-function bjJudgeZone(w) {
-  const now = performance.now(), F = retroField(); if (!F) return null;
-  if (_bjFt.jz && now - _bjFt.jzT < 400 && _bjFt.jzW === w) return _bjFt.jz;
-  const e = document.getElementById("judgeBox"), b = e && e.getBoundingClientRect(), k = w / (innerWidth || w), fs = e ? parseFloat(getComputedStyle(e).fontSize) || 52 : 52, cx = (F.l + F.r) / 2, half = Math.max((F.r - F.l) / 2, fs * 4) + 14;
-  _bjFt.jz = b && b.height > 0 ? [cx - half, b.top * k - 8, cx + half, b.bottom * k + 8].map(v => Math.round(v / 8) * 8) : null; _bjFt.jzT = now; _bjFt.jzW = w;
-  return _bjFt.jz;
-}
+function bjJudgeZone(w) { return retroJudgeZone(w); }
 function bjCardRect(w) {
   const now = performance.now();
   if (_bjFt.cr !== undefined && now - _bjFt.crT < 400 && _bjFt.crW === w) return _bjFt.cr;
@@ -78805,14 +78828,8 @@ function gtAreaArt(name, px) { return consCache("gtarea|" + name + "|" + px, () 
 
 /* ------------------------------ the front: the HUD pieces, the crew, the pieces ------------------------------ */
 function gtRoom(w, h) { const M = retroMargins(w, h); return Math.max(140, M ? Math.max(M[0][1] - M[0][0], M[1][1] - M[1][0]) : w * 0.4); }   // never below 140: art sizes derive from it
-/** where the judgment word paints: front art steers clear */
-function gtJudgeZone(w) {
-  const now = performance.now(), F = retroField(); if (!F) return null;
-  if (_gtFt.jz && now - _gtFt.jzT < 400 && _gtFt.jzW === w) return _gtFt.jz;
-  const e = document.getElementById("judgeBox"), b = e && e.getBoundingClientRect(), k = w / (innerWidth || w), fs = e ? parseFloat(getComputedStyle(e).fontSize) || 52 : 52, cx = (F.l + F.r) / 2, half = Math.max((F.r - F.l) / 2, fs * 4) + 14;
-  _gtFt.jz = b && b.height > 0 ? [cx - half, b.top * k - 8, cx + half, b.bottom * k + 8].map(v => Math.round(v / 8) * 8) : null; _gtFt.jzT = now; _gtFt.jzW = w;
-  return _gtFt.jz;
-}
+/** where the judgment word paints: front art steers clear (static un-animated zone so hits never bounce HUD art) */
+function gtJudgeZone(w) { return retroJudgeZone(w); }
 function gtCardRect(w) {
   const now = performance.now();
   if (_gtFt.cr !== undefined && now - _gtFt.crT < 400 && _gtFt.crW === w) return _gtFt.cr;
@@ -78847,7 +78864,7 @@ RETRO_SCENE["gta-front"] = (g, L, w, h) => {
   if (GTA.frontOff) { GTS.front = []; GTS.frontF = scene.frame; return; }
   gtRunCheck();
   const nowP = performance.now(), front = [], room = gtRoom(w, h), phone = GT_PHONE(w), F = retroField(), inPlay = !!F;
-  if (CV2.piece || CV2.egg || gtx.voice || nowP - (gtx.playP || 0) < 2500) { _gtFt.ob = nowP; _consOb.t = 0; _retroOb.t = 0; }   // a piece, or a play just started: fresh keep-outs every scene frame
+  if ((CV2.piece || CV2.egg || gtx.voice) && nowP - (_gtFt.ob || 0) > 250) { _gtFt.ob = nowP; _consOb.t = 0; _retroOb.t = 0; }   // keep-outs refresh cleanly without thrashing every frame
   const card = gtCardRect(w), keep = phone ? hudRecLowZone(w, h) : gtFrameKeep(w, h), stageBand = phone && scene.stage && typeof ptrStagePhoneBand === "function" ? ptrStagePhoneBand(w, h) : null;
   const place1 = (dw, dh, o) => consBox(w, h, dw, dh, Object.assign({ top: 24, bottom: 8 }, o, { zone: o && o.band ? null : stageBand, avoid: front.map(f => f[1]).concat([gtJudgeZone(w), card, keep]) }));
   const place = (dw, dh, o) => { for (const s of o && o.fit ? [1, 0.8, 0.64, 0.5] : [1]) { const p = place1(dw * s, dh * s, o); if (p) return p; } return null; };   // fit: a big piece steps down beside a HUD panel
@@ -78877,14 +78894,15 @@ RETRO_SCENE["gta-front"] = (g, L, w, h) => {
       const pd = place(dW, dH, { side: 0, y: 0.04 }); if (pd) { gtDialDraw(g, L, pd); front.push(["dial", pd.slice(0, 4)]); }
       const rD = Math.round(Math.max(90, Math.min(130, Math.min(room - 40, h * 0.17)))), hopOn = !!(E && E.e.art === "hopoff" && !GTA.hide);   // the hop-off owns the left margin
       const pr = hopOn ? null : place(rD, rD, { side: 0, y: 0.6, fit: true }); gtx.radar.box = null; if (pr) { const q = Math.min(pr[2] - pr[0], pr[3] - pr[1]); gtRadarDraw(g, L, [pr[0], pr[1], pr[0] + q, pr[1] + q], nowP); front.push(["radar", [pr[0], pr[1], pr[0] + q, pr[1] + q]]); }
-      const stg = gtStageNow(); if (gtx.area.stage !== stg || gtx.area.run !== MS.run) { gtx.area = { stage: stg, run: MS.run, t0: nowP, box: null, drawn: 0 }; }
-      const at = (nowP - Math.max(gtx.area.t0, gtx.playP || 0)) / 1000; gtx.area.box = null;
-      if (at >= 0 && at < 4) { const art = gtAreaArt(GT_STAGE_NAMES[stg], Math.round(Math.max(22, Math.min(40, h * 0.045)))), pa = place(art.width, art.height, { side: 1, y: 0.84, fit: true });
-        if (pa) { const k = (pa[2] - pa[0]) / art.width; g.globalAlpha = L.alpha * Math.min(1, at / 0.4, (4 - at) / 0.6); g.drawImage(art, pa[0], pa[1], art.width * k, art.height * k); g.globalAlpha = L.alpha; gtx.area.box = pa.slice(0, 4).map(Math.round); gtx.area.drawn++; front.push(["area", pa.slice(0, 4)]); } }
+      // Place steady HUD art (lowrider showcase + parked car) BEFORE the 4-second fading area title so fading never shifts steady pieces
       const big = GTA.hide ? 1 : X && X.r.mission ? 1.25 : 1, fS = Math.round(Math.max(120, Math.min(210, h * 0.25)) * big);
       const pf = X || E ? null : place(Math.min(room - 24, fS * 1.38), fS, { side: 1, y: 0.48, fit: true }); if (pf) { gtSparksDraw2(g, L, pf, E, X); front.push(["sparks", pf.slice(0, 4)]); }   // live Lowrider / Donk hydraulic showcase
       if (parked && !(E && E.e.art === "cruise" && !GTA.hide)) { const cH2 = Math.round(Math.max(48, Math.min(90, h * 0.11))), cw2 = Math.round(cH2 * 3.4);
         const pk = place(cw2, cH2, { side: 1, y: 0.8, fit: true }); if (pk) { gtCarPlace(g, L, pk, gtx.car.hop, false, 1, 2, "donk"); front.push(["lowrider", pk.slice(0, 4)]); gtx.car.box = pk.slice(0, 4); } }
+      const stg = gtStageNow(); if (gtx.area.stage !== stg || gtx.area.run !== MS.run) { gtx.area = { stage: stg, run: MS.run, t0: nowP, box: null, drawn: 0 }; }
+      const at = (nowP - Math.max(gtx.area.t0, gtx.playP || 0)) / 1000; gtx.area.box = null;
+      if (at >= 0 && at < 4) { const art = gtAreaArt(GT_STAGE_NAMES[stg], Math.round(Math.max(22, Math.min(40, h * 0.045)))), pa = place(art.width, art.height, { side: 1, y: 0.84, fit: true });
+        if (pa) { const k = (pa[2] - pa[0]) / art.width; g.globalAlpha = L.alpha * Math.min(1, at / 0.4, (4 - at) / 0.6); g.drawImage(art, pa[0], pa[1], art.width * k, art.height * k); g.globalAlpha = L.alpha; gtx.area.box = pa.slice(0, 4).map(Math.round); gtx.area.drawn++; front.push(["area", pa.slice(0, 4)]); } }
     }
     gtPicksDraw(g, L, nowP, phone, F);
   }
@@ -80555,13 +80573,7 @@ function xmCardRect(w) {
   _xmFt.cr = b && b.width > 0 ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; _xmFt.crT = now; _xmFt.crW = w;
   return _xmFt.cr;
 }
-function xmJudgeZone(w) {
-  const now = performance.now(), F = retroField(); if (!F) return null;
-  if (_xmFt.jz !== undefined && now - _xmFt.jzT < 400 && _xmFt.jzW === w) return _xmFt.jz;
-  const e = document.getElementById("judgeBox"), b = e && e.getBoundingClientRect(), fs = e ? parseFloat(getComputedStyle(e).fontSize) || 52 : 52, cx = (F.l + F.r) / 2, half = Math.max((F.r - F.l) / 2, fs * 4) + 14;
-  _xmFt.jz = b && b.height > 0 ? [cx - half, b.top - 8, cx + half, b.bottom + 8].map(v => Math.round(v / 8) * 8) : null; _xmFt.jzT = now; _xmFt.jzW = w;
-  return _xmFt.jz;
-}
+function xmJudgeZone(w) { return retroJudgeZone(w); }
 function xmWinKeep(w, h) {
   if (scene.stage && typeof mugenFrontKeep === "function") { const k = mugenFrontKeep(w, h); if (k) return [k[0], 0, k[1], h]; }
   const W = retroLayer("os-window"), B = W ? retroWin(W, w, h) : null; return B ? [B.x0 - 12, 0, B.x1 + 12, h] : null;
