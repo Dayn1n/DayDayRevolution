@@ -3,8 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="stepgen-static" content="1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%230b1226%22/%3E%3Cpath d=%22M16 5l9 10h-5v12h-8V15H7z%22 fill=%22%2300f0ff%22/%3E%3C/svg%3E">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="icon" href="./icon-192.png" sizes="192x192" type="image/png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1226">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DayDayRevolution">
 <title>DayDayRevolution</title>
 <style>
 /* registered so the palette vars can TRANSITION on a switch (no bitmap freeze) */
@@ -7645,6 +7653,15 @@ window.sgUrl = sgUrl;
   };
 })();
 
+/* Offline PWA Service Worker: register ONLY on static HTTPS/localhost builds
+ * (never on tools/serve.py dev runs or 127.0.0.1 CDP tests). */
+if (window.SG_STATIC && typeof navigator !== "undefined" && "serviceWorker" in navigator
+    && typeof location !== "undefined" && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
 /* A frame-path catch that keeps the loop alive (a theme's warm job, a scene layer drawn on a warm canvas) still says
  * what it caught: the FIRST exception per part per page load goes to console.error with its stack, so a ReferenceError
  * every frame never runs silent (the 2026-11-01 sf cascade: pieces, eggs and moves dead under a green gate). The
@@ -8827,6 +8844,8 @@ const audio = {
   _cacheMaxBytes: ((typeof matchMedia === "function" && matchMedia("(max-width: 840px)").matches) ? 64 : 160) * 1024 * 1024,
   _inflight: new Map(), _pfAc: null, _pfKey: "", onPrefetchReady: null,
   _fails: 0, _gaveUp: false, _recoverAt: -1e9, _wd: 0, _seen: { ct: -1, at: 0 },
+  _noise: null, _assist: { chart: null, ptr: 0, lastRow: -1, lastRowT: -1e9, key: "" },
+  _assistCount: 0, _hitSoundCount: 0, _lastHitAt: -1e9,
   ensure() {
     if (this.ctx && this.ctx.state === "closed") this._drop();   // closed from outside: never hand a dead context out
     if (!this.ctx) {
@@ -8860,7 +8879,7 @@ const audio = {
     }
     return this.ctx;
   },
-  _drop() { this.ctx = null; this.analyser = null; this.gain = null; this.src = null; this.bus = null; this.anDelay = null; },
+  _drop() { this.ctx = null; this.analyser = null; this.gain = null; this.src = null; this.bus = null; this.anDelay = null; this._noise = null; this.assistReset(); },
   _onState(ctx) {
     if (ctx !== this.ctx) return;   // an old context we replaced (its close fires this too)
     this._latReset();
@@ -8993,10 +9012,12 @@ const audio = {
     this.t0Ctx = ctx.currentTime;
     this.playing = true;
     this._seen = { ct: -1, at: performance.now() };
+    this.assistReset();
   },
   pause() {
     this.playGen++;             // invalidates any playWhenReady gate still waiting on canplay
     this.gatePending = false;
+    this.assistReset();
     if (!this.playing) return;  // not playing: the gen bump above still cancels a pending gated play
     this.pausedAt = this.now();
     this._stopSrc();
@@ -9006,11 +9027,13 @@ const audio = {
     const was = this.playing;
     if (was) { this._stopSrc(); this.playing = false; }
     this.pausedAt = Math.min(Math.max(t, this.minTime()), this.duration());
+    this.assistReset();
     onSeeked();
     if (was) this.play();
   },
   setRate(r) {
     if (r === this.rate) return;
+    this.assistReset();
     if (this.playing) { this.pausedAt = this.now(); this._stopSrc(); this.playing = false; this.rate = r; this.play(); }
     else this.rate = r;
   },
@@ -9098,6 +9121,7 @@ const audio = {
   },
   async load(input, cacheKey) {
     this.ensure();
+    this.assistReset();
     const myId = this._loadId = (this._loadId || 0) + 1;
     if (cacheKey) {
       const hit = this.cacheGet(cacheKey);
@@ -9140,6 +9164,7 @@ const audio = {
     if (!files || !files.length) return false;
     if (files.length === 1) return this.load(files[0]);
     const ctx = this.ensure();
+    this.assistReset();
     const myId = this._loadId = (this._loadId || 0) + 1;
     this.pending = true;
     this.buf = null;
@@ -9187,6 +9212,172 @@ const audio = {
     this._loadId = (this._loadId || 0) + 1;
     this.buf = null;
     this.pending = false;
+    this.assistReset();
+  },
+  _noiseBuf(ctx) {
+    if (this._noise && this._noise.sampleRate === ctx.sampleRate) return this._noise;
+    const len = Math.max(128, Math.ceil(ctx.sampleRate * 0.05));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    this._noise = buf;
+    return buf;
+  },
+  _synthAssist(ctx, at) {
+    if (!ctx || ctx.state === "closed") return false;
+    const dest = this.gain || ctx.destination;
+    const t0 = Math.max(ctx.currentTime, typeof at === "number" && isFinite(at) ? at : ctx.currentTime);
+    // Crisp woodblock + bandpass clap transient that cuts through music without harshness
+    const ns = ctx.createBufferSource();
+    ns.buffer = this._noiseBuf(ctx);
+    const nf = ctx.createBiquadFilter();
+    nf.type = "bandpass"; nf.frequency.setValueAtTime(2100, t0); nf.Q.setValueAtTime(1.8, t0);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.001, t0);
+    ng.gain.linearRampToValueAtTime(0.36, t0 + 0.001);
+    ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.028);
+    ns.connect(nf); nf.connect(ng); ng.connect(dest);
+    ns.start(t0); ns.stop(t0 + 0.032);
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(1650, t0);
+    o.frequency.exponentialRampToValueAtTime(1180, t0 + 0.014);
+    og.gain.setValueAtTime(0.26, t0);
+    og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.026);
+    o.connect(og); og.connect(dest);
+    o.start(t0); o.stop(t0 + 0.030);
+    this._assistCount++;
+    return true;
+  },
+  playAssistPreview() {
+    if (typeof mods !== "undefined" && !(mods.volume > 0)) return false;
+    const ctx = this.ensure();
+    if (!ctx || ctx.state === "closed") return false;
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    return this._synthAssist(ctx, ctx.currentTime);
+  },
+  assistReset() {
+    this._assist.chart = null;
+    this._assist.ptr = 0;
+    this._assist.lastRow = -1;
+    this._assist.lastRowT = -1e9;
+    this._assist.key = "";
+  },
+  assistTick() {
+    if (typeof mods === "undefined" || !mods.assistTick || !this.playing || !this.ctx || !app.chart) return 0;
+    if (this.ctx.state !== "running") return 0;
+    if (!(mods.volume > 0)) return 0;
+    const hn = app.chart.hitNotes;
+    if (!hn || !hn.length) return 0;
+    const rate = this.rate || 1;
+    const off = (mods.offset || 0) + (typeof songOffset === "function" ? songOffset() : 0);
+    const key = this.t0Ctx + "|" + this.t0Song + "|" + rate + "|" + off;
+    const A = this._assist;
+    const nowCtx = this.ctx.currentTime;
+    const AHEAD = 0.12;   // ~120 ms sample-accurate lookahead
+    if (A.chart !== app.chart || A.key !== key || A.ptr > hn.length) {
+      const minNoteT = this.t0Song + (nowCtx - 0.005 - this.t0Ctx) * rate - off;
+      let lo = 0, hi = hn.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (hn[mid].time < minNoteT) lo = mid + 1;
+        else hi = mid;
+      }
+      A.chart = app.chart;
+      A.key = key;
+      A.ptr = lo;
+      A.lastRow = -1;
+      A.lastRowT = -1e9;
+    }
+    const maxCtx = nowCtx + AHEAD;
+    const pracSkip = typeof practice !== "undefined" && practice.on && app.playMode ? practice.startT - 0.001 : -Infinity;
+    let scheduled = 0;
+    while (A.ptr < hn.length) {
+      const n = hn[A.ptr];
+      const at = this.t0Ctx + (n.time + off - this.t0Song) / rate;
+      if (at > maxCtx) break;
+      A.ptr++;
+      if (n.time < pracSkip) continue;
+      if (at < nowCtx - 0.02) continue;
+      if ((n.row !== undefined && n.row === A.lastRow) || Math.abs(n.time - A.lastRowT) < 0.001) continue;
+      A.lastRow = n.row !== undefined ? n.row : -1;
+      A.lastRowT = n.time;
+      this._synthAssist(this.ctx, Math.max(nowCtx, at));
+      scheduled++;
+    }
+    return scheduled;
+  },
+  playHitSound(kind, opts) {
+    const k = kind || (typeof mods !== "undefined" ? mods.hitSound : "off");
+    if (!k || k === "off") return false;
+    if (typeof mods !== "undefined" && (mods.sfxMute || !(mods.volume > 0))) return false;
+    const ctx = this.ensure();
+    if (!ctx || ctx.state === "closed") return false;
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const t0 = ctx.currentTime;
+    if (opts && opts.dedupe && t0 - this._lastHitAt < 0.008) return false;
+    this._lastHitAt = t0;
+    const dest = this.gain || ctx.destination;
+    if (k === "clap") {
+      const ns = ctx.createBufferSource();
+      ns.buffer = this._noiseBuf(ctx);
+      const nf = ctx.createBiquadFilter();
+      nf.type = "bandpass"; nf.frequency.setValueAtTime(1850, t0); nf.Q.setValueAtTime(1.6, t0);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.001, t0);
+      ng.gain.linearRampToValueAtTime(0.42, t0 + 0.0015);
+      ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.034);
+      ns.connect(nf); nf.connect(ng); ng.connect(dest);
+      ns.start(t0); ns.stop(t0 + 0.038);
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(1250, t0);
+      o.frequency.exponentialRampToValueAtTime(420, t0 + 0.016);
+      og.gain.setValueAtTime(0.24, t0);
+      og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.022);
+      o.connect(og); og.connect(dest);
+      o.start(t0); o.stop(t0 + 0.026);
+    } else if (k === "tick") {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(1820, t0);
+      o.frequency.exponentialRampToValueAtTime(1280, t0 + 0.012);
+      og.gain.setValueAtTime(0.34, t0);
+      og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.024);
+      o.connect(og); og.connect(dest);
+      o.start(t0); o.stop(t0 + 0.028);
+      const ns = ctx.createBufferSource();
+      ns.buffer = this._noiseBuf(ctx);
+      const nf = ctx.createBiquadFilter();
+      nf.type = "highpass"; nf.frequency.setValueAtTime(3000, t0);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.14, t0);
+      ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.009);
+      ns.connect(nf); nf.connect(ng); ng.connect(dest);
+      ns.start(t0); ns.stop(t0 + 0.014);
+    } else if (k === "soft") {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(540, t0);
+      o.frequency.exponentialRampToValueAtTime(260, t0 + 0.018);
+      og.gain.setValueAtTime(0.24, t0);
+      og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.028);
+      o.connect(og); og.connect(dest);
+      o.start(t0); o.stop(t0 + 0.032);
+      const ns = ctx.createBufferSource();
+      ns.buffer = this._noiseBuf(ctx);
+      const nf = ctx.createBiquadFilter();
+      nf.type = "bandpass"; nf.frequency.setValueAtTime(900, t0); nf.Q.setValueAtTime(1.0, t0);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.09, t0);
+      ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.013);
+      ns.connect(nf); nf.connect(ng); ng.connect(dest);
+      ns.start(t0); ns.stop(t0 + 0.018);
+    } else {
+      return false;
+    }
+    this._hitSoundCount++;
+    return true;
   },
 };
 /* ============================= APP STATE ================================= */
@@ -9217,6 +9408,7 @@ const mods = { speedMode: "C", turn: "off", appear: "visible", react: true, offs
                jumpLinks: "auto",   // jump links (21): auto = in every layout beyond the column, always, off
                measureLines: "all", // beat / measure guides (21): all, numbered measures only, off
                fieldScale: "etterna", // note field size (21): Etterna 480-unit screen (unified view)
+               assistTick: false, hitSound: "off", // WebAudio assist tick & synthesized hit sounds (14)
                speed: 450 };   // the #speed slider value (C / M value, X = value / 100), one for pad and keyboard charts (23)
 // D 2026-10-23: the defaults above ARE the "StepGen style" preset (palette ramp
 // on everything that has one + glossy judgments). modsLoad() merges saved mods
@@ -9248,6 +9440,11 @@ function modsLoad() {
   if (saved && typeof saved.pressFx === "boolean" && !saved.hitFx) mods.hitFx = saved.pressFx ? "full" : "off";
   delete mods.pressFx;
   if (!["full", "subtle", "off"].includes(mods.hitFx)) mods.hitFx = "full";
+  if (!(saved && typeof saved.assistTick === "boolean")) {
+    try { if (localStorage.getItem("stepgen.tick") === "1") mods.assistTick = true; } catch (e) {}
+  }
+  mods.assistTick = !!mods.assistTick;
+  if (!["off", "clap", "tick", "soft"].includes(mods.hitSound)) mods.hitSound = "off";
 }
 function modsSave() { try { localStorage.setItem("stepgen.mods", JSON.stringify(mods)); } catch (e) {} modsFlashClass(); }
 /* Chart types (kb1b, D's redefinition of keyboard-plan phase 1): there is no
@@ -9310,6 +9507,7 @@ function nudgeSongOffset(deltaS) {
   const ms = Math.round(v * 1000);
   showJudgeText(`song offset ${ms >= 0 ? "+" : ""}${ms} ms`, "#d8f4ff");
   updateHudOffset();
+  if (typeof audio !== "undefined" && audio.assistReset) audio.assistReset();
 }
 function updateHudOffset() {
   const ms = Math.round(songOffset() * 1000);
@@ -9552,6 +9750,7 @@ function onSeeked() {
   while (lo < hi) { const mid = (lo + hi) >> 1; if (hn[mid].time < t) lo = mid + 1; else hi = mid; }
   app.hitPtr = lo;
   app.flash = [0, 0, 0, 0];
+  if (typeof audio !== "undefined" && audio.assistReset) audio.assistReset();
   resetJudgements(t);
 }
 
@@ -11187,8 +11386,122 @@ function drawTimingPlots() {
   const marks = [0].concat(R.ex ? [R.ex.w0Window * 1000, -R.ex.w0Window * 1000] : []);
   const w1 = (effWindow(R, R.judgments[0]) + R.windowAdd) * 1000; marks.push(w1, -w1);
   for (const m of marks) { const x = Math.round((m + maxMs) / (2 * maxMs) * hw) + 0.5; hg.beginPath(); hg.moveTo(x, 0); hg.lineTo(x, hh); hg.stroke(); }
-  const mean = offs.filter(o => o.ms !== null).reduce((a, o) => a + o.ms, 0) / Math.max(1, offs.filter(o => o.ms !== null).length);
-  $("rHistLbl").textContent = `offset mean ${mean >= 0 ? "+" : ""}${mean.toFixed(1)} ms · ±${w1.toFixed(1)} ms` + (R.ex ? " / ±15 ms" : "");
+  const hitOffs = offs.filter(o => o.ms !== null);
+  const hitN = hitOffs.length;
+  const mean = hitN ? hitOffs.reduce((a, o) => a + o.ms, 0) / hitN : 0;
+  const sd = hitN ? Math.sqrt(hitOffs.reduce((a, o) => a + (o.ms - mean) ** 2, 0) / hitN) : 0;
+  window._lastTimingStats = { n: hitN, mean, sd };
+  if (hitN >= 3) {
+    const mx = Math.round((Math.max(-maxMs, Math.min(maxMs, mean)) + maxMs) / (2 * maxMs) * hw) + 0.5;
+    hg.strokeStyle = accentCSS(); hg.lineWidth = 1.5;
+    hg.beginPath(); hg.moveTo(mx, 0); hg.lineTo(mx, hh); hg.stroke();
+    hg.lineWidth = 1;
+  }
+  $("rHistLbl").textContent = `mean ${mean >= 0 ? "+" : ""}${mean.toFixed(1)} ms · SD ±${sd.toFixed(1)} ms · ±${w1.toFixed(1)} ms` + (R.ex ? " / ±15 ms" : "");
+  renderTimingSyncBar(hitN, mean);
+}
+function ensureTimingAudioCss() {
+  if (document.getElementById("timingAudioCss")) return;
+  const st = document.createElement("style");
+  st.id = "timingAudioCss";
+  st.textContent =
+    "#rSyncBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:7px;padding:6px 8px;" +
+    "border-radius:var(--r-sm,6px);background:rgb(from var(--bg) r g b / 0.45);" +
+    "border:1px solid var(--line-2,rgba(255,255,255,0.14));font-size:11px;}" +
+    "#rSyncBar[hidden]{display:none;}" +
+    "#rSyncBar .rSyncLbl{color:var(--dim);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-right:2px;}" +
+    "#rSyncBar .rSyncBtn{min-height:26px;padding:3px 10px;border-radius:var(--r-sm,6px);" +
+    "border:1px solid var(--accent-line,var(--accent));background:var(--accent-soft,rgba(255,255,255,0.08));" +
+    "color:var(--text);font:inherit;font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:none;cursor:pointer;" +
+    "transition:background 120ms ease,border-color 120ms ease,opacity 120ms ease;}" +
+    "#rSyncBar .rSyncBtn::after{display:none;}" +
+    "#rSyncBar .rSyncBtn:hover:not(:disabled){border-color:var(--accent);background:rgb(from var(--accent) r g b / 0.24);}" +
+    "#rSyncBar .rSyncBtn:disabled{opacity:0.45;cursor:default;}" +
+    "#rSyncBar .rSyncBtn.applied{opacity:0.85;border-color:var(--accent);}" +
+    "#rSyncBar .rSyncStatus{color:var(--accent);font-size:11px;font-weight:600;letter-spacing:.02em;margin-left:auto;}";
+  document.head.appendChild(st);
+}
+function renderTimingSyncBar(hitN, mean) {
+  ensureTimingAudioCss();
+  let bar = $("rSyncBar");
+  if (!bar) {
+    const lbl = $("rHistLbl");
+    if (!lbl || !lbl.parentNode) return;
+    bar = document.createElement("div");
+    bar.id = "rSyncBar";
+    bar.hidden = true;
+    lbl.insertAdjacentElement("afterend", bar);
+  }
+  const auto = app.demoMode || !!app.judge.auto;
+  if (!(hitN >= 8 && Math.abs(mean) >= 3 && !auto)) {
+    bar.hidden = true;
+    delete bar.dataset.applied;
+    bar.replaceChildren();
+    return;
+  }
+  // gameNow() = audio.now() - mods.offset - songOffset(); offset = (t - best.time) / effRate.
+  // Adding +(mean / 1000) * effRate to mods.offset or songOffset() reduces gameNow by that amount,
+  // bringing hits at the same wall time from mean to 0 ms.
+  const effRate = (typeof etternaTiming === "function" && etternaTiming()) ? (audio.rate || 1) : 1;
+  const deltaMs = Math.round(mean * effRate);
+  if (!deltaMs) {
+    bar.hidden = true;
+    delete bar.dataset.applied;
+    bar.replaceChildren();
+    return;
+  }
+  const deltaS = deltaMs / 1000;
+  const signMs = `${deltaMs >= 0 ? "+" : ""}${deltaMs} ms`;
+  const tag = document.createElement("span");
+  tag.className = "rSyncLbl";
+  tag.textContent = "auto-offset";
+  const songBtn = document.createElement("button");
+  songBtn.type = "button";
+  songBtn.id = "rSyncSongBtn";
+  songBtn.className = "rSyncBtn";
+  songBtn.textContent = `Sync song (${signMs})`;
+  songBtn.title = `Shift this song's saved offset by ${signMs} to center your timing`;
+  if (!songOffsetKey()) songBtn.disabled = true;
+  const globalBtn = document.createElement("button");
+  globalBtn.type = "button";
+  globalBtn.id = "rSyncGlobalBtn";
+  globalBtn.className = "rSyncBtn";
+  globalBtn.textContent = `Sync global (${signMs})`;
+  globalBtn.title = `Shift your global audio/input offset by ${signMs} to center your timing`;
+  const status = document.createElement("span");
+  status.id = "rSyncStatus";
+  status.className = "rSyncStatus";
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  status.hidden = true;
+  let applied = false;
+  const finish = (target, btn) => {
+    songBtn.disabled = true;
+    globalBtn.disabled = true;
+    btn.classList.add("applied");
+    status.textContent = `Applied ${signMs} to ${target}`;
+    status.hidden = false;
+    bar.dataset.applied = target;
+  };
+  songBtn.addEventListener("click", () => {
+    if (applied || !songOffsetKey()) return;
+    applied = true;
+    nudgeSongOffset(deltaS);
+    finish("song", songBtn);
+  });
+  globalBtn.addEventListener("click", () => {
+    if (applied) return;
+    applied = true;
+    mods.offset = Math.round(((mods.offset || 0) + deltaS) * 1000) / 1000;
+    mods.avClock = 1;
+    modsSave();
+    if (typeof modsSyncUi === "function") modsSyncUi();
+    if (typeof audio !== "undefined" && audio.assistReset) audio.assistReset();
+    finish("global", globalBtn);
+  });
+  delete bar.dataset.applied;
+  bar.replaceChildren(tag, songBtn, globalBtn, status);
+  bar.hidden = false;
 }
 /* ============================== HP BAR ================================= */
 // Style-dispatched life gauge & modular arcade motif engine. Five styles:
@@ -12797,43 +13110,32 @@ function clampedNow() {
 }
 
 // Advance the hit pointer: autoplay receptor flashes; play-mode miss marking.
-/* Assist tick: sample-accurate clicks scheduled ~0.25 s ahead on the audio
- * clock (firing on the render frame would jitter). One click per note ROW
- * (jumps share one click). Seek-safe: a backward jump resets the pointer. */
-const tick = { on: false, ptr: 0, until: -1e9 };
-try { tick.on = localStorage.getItem("stepgen.tick") === "1"; } catch (e) {}
-function tickClick(at) {
-  const ctx = audio.ctx;
-  const o = ctx.createOscillator(), gn = ctx.createGain();
-  o.frequency.value = 1568;                       // G6, cuts through a mix
-  o.connect(gn); gn.connect(audio.gain || ctx.destination);
-  gn.gain.setValueAtTime(0.28, at);
-  gn.gain.exponentialRampToValueAtTime(0.001, at + 0.035);
-  o.start(at); o.stop(at + 0.045);
-}
-function tickSchedule(t) {
-  if (!tick.on || !audio.playing || !audio.ctx) return;
-  const hn = app.chart.hitNotes;
-  const AHEAD = 0.25, rate = audio.rate || 1;
-  if (tick.until > t + AHEAD + 0.5 || tick.ptr > hn.length) { // seeked back
-    tick.ptr = 0;
-    while (tick.ptr < hn.length && hn[tick.ptr].time <= t) tick.ptr++;
-    tick.until = t;
-  }
-  const from = Math.max(t, tick.until), to = t + AHEAD;
-  let lastAt = -1;
-  while (tick.ptr < hn.length && hn[tick.ptr].time <= to) {
-    const n = hn[tick.ptr];
-    if (n.time > from) {
-      const at = audio.ctx.currentTime + (n.time - t) / rate - audio.latency();   // t is the audible clock: a click scheduled on the context is heard one latency later
-      if (at - lastAt > 0.001) { tickClick(at); lastAt = at; } // one per row
+/* Assist tick: sample-accurate WebAudio woodblock/clap clicks scheduled ~120 ms
+ * ahead on audio.ctx.currentTime (14-audio.js audio.assistTick()). One click per
+ * note ROW (jumps/chords share one click). Legacy `tick` shim keeps #tickBox
+ * (29-viz-controls-bgvideo.js) and mods.assistTick synchronized. */
+const tick = {
+  get on() { return !!mods.assistTick; },
+  set on(v) {
+    const b = !!v;
+    if (mods.assistTick !== b) {
+      mods.assistTick = b;
+      modsSave();
     }
-    tick.ptr++;
-  }
-  // pointer overshoots `to` only when notes are past it; rewind to the
-  // first unscheduled note so the next frame continues seamlessly
-  while (tick.ptr > 0 && hn[tick.ptr - 1].time > to) tick.ptr--;
-  tick.until = to;
+    if (typeof audio !== "undefined" && audio.assistReset) audio.assistReset();
+    if (typeof modsSyncUi === "function") modsSyncUi();
+  },
+  get ptr() { return audio._assist ? audio._assist.ptr : 0; },
+  set ptr(v) { if (audio._assist) audio._assist.ptr = v | 0; },
+  _until: -1e9,
+  get until() { return this._until; },
+  set until(v) { this._until = v; if (v < -1e8 && typeof audio !== "undefined" && audio.assistReset) audio.assistReset(); },
+};
+function tickClick(at) {
+  if (audio.ctx && typeof audio._synthAssist === "function") audio._synthAssist(audio.ctx, at);
+}
+function tickSchedule() {
+  if (typeof audio.assistTick === "function") audio.assistTick();
 }
 
 function advanceHits(t) {
@@ -13325,6 +13627,7 @@ function hitColumn(col, evPerf) {
     best.heldOk = true; best.done = false; best.releasedAt = -1; best.lastTap = t; best.life = 1; best.lastT = t;
   }
   app.flash[col] = t + 0.18;
+  if (mods.hitSound && mods.hitSound !== "off" && typeof audio.playHitSound === "function") audio.playHitSound(mods.hitSound, { dedupe: true });
   registerTap(j, offset * 1000, best);
 }
 
@@ -13480,6 +13783,7 @@ async function _buildLocalEntryFromGroup(dirKey, groupFiles, packName) {
       charter: c.credit || song.credit || "",
     })),
     _pack: packName,
+    _primaryAudioName: primaryAudio ? primaryAudio.name : null,
     _localFiles: groupFiles,
     mtime: Date.now() / 1000,
   };
@@ -13542,9 +13846,12 @@ async function routeFiles(files, opts) {
         if (ent) entries.push(ent);
       }
       if (entries.length) {
-        registerLocalLibraryPack(packName, entries);
+        const willPersist = !(opts && opts.skipPersist) && typeof persistLocalPackToDb === "function";
+        registerLocalLibraryPack(packName, entries, { persisted: willPersist });
+        const persistP = willPersist ? persistLocalPackToDb(packName, entries) : null;
         const first = entries[0];
-        await routeFiles(first._localFiles, { skipLibraryAdd: true, libEntry: first });
+        await routeFiles(first._localFiles, { skipLibraryAdd: true, skipPersist: true, libEntry: first });
+        if (persistP) await persistP;
         if (entries.length > 1 && typeof songPicker === "object" && songPicker) {
           songPicker.open({ pack: packName });
         }
@@ -13759,6 +14066,12 @@ function refreshEnabled() {
 
 /* ---- events ---- */
 ui.fileInput.addEventListener("change", e => { routeFiles(e.target.files); e.target.value = ""; });
+ui.dirInput.addEventListener("click", e => {
+  if (typeof window.showDirectoryPicker === "function" && typeof pickLocalDirectoryHandle === "function" && !ui.dirInput._fallbackPick) {
+    e.preventDefault();
+    pickLocalDirectoryHandle();
+  }
+});
 ui.dirInput.addEventListener("change", e => { routeFiles(e.target.files); e.target.value = ""; });
 if ($("libAddBtn")) $("libAddBtn").addEventListener("click", () => ui.fileInput.click());
 ui.chartSel.addEventListener("change", e => selectChart(+e.target.value));
@@ -14684,6 +14997,9 @@ function modsSyncUi() {
   if ($("modLyricSize")) $("modLyricSize").value = LYRIC_SIZES.includes(mods.lyricSize) ? mods.lyricSize : "normal";
   $("miniHud").classList.toggle("noCredits", mods.showCredits === false);
   $("modOffset").value = Math.round(mods.offset * 1000);
+  if ($("modAssistTick")) $("modAssistTick").checked = !!mods.assistTick;
+  if ($("tickBox")) $("tickBox").checked = !!mods.assistTick;
+  if ($("modHitSound")) $("modHitSound").value = ["off", "clap", "tick", "soft"].includes(mods.hitSound) ? mods.hitSound : "off";
   const lm = $("lifeMotifSel"); if (lm) lm.value = (typeof LIFE_MOTIFS !== "undefined" && LIFE_MOTIFS.includes(mods.lifeMotif)) ? mods.lifeMotif : "auto";
   ui.rate.value = mods.rate; ui.rateOut.textContent = mods.rate.toFixed(2) + "x";
   speedLabel();
@@ -14727,7 +15043,60 @@ $("modLaneFilter").addEventListener("change", () => { mods.laneFilter = $("modLa
 $("modMineStyle").addEventListener("change", () => { mods.mineStyle = $("modMineStyle").value; modsSave(); stylePresetSync(); });
 $("modReact").addEventListener("change", () => { mods.react = $("modReact").checked; modsSave(); });
 $("modMines").addEventListener("change", () => { mods.noMines = $("modMines").checked; modsSave(); rebuildChart(); });
-$("modOffset").addEventListener("change", () => { mods.offset = (+$("modOffset").value || 0) / 1000; mods.avClock = 1; modsSave(); });
+$("modOffset").addEventListener("change", () => { mods.offset = (+$("modOffset").value || 0) / 1000; mods.avClock = 1; modsSave(); if (typeof audio !== "undefined" && audio.assistReset) audio.assistReset(); });
+/* Inject WebAudio Assist Tick & Hit Sound controls into Setup > Play near #modOffset / #calBox */
+(function initTimingAudioControls() {
+  const anchor = $("calBox") || ($("modOffset") && $("modOffset").closest(".mpRow"));
+  if (!anchor || !anchor.parentNode || $("modAssistTick")) return;
+  const tickRow = document.createElement("label");
+  tickRow.className = "mpRow";
+  const tickLbl = document.createElement("span");
+  tickLbl.textContent = "assist tick";
+  const tickInp = document.createElement("input");
+  tickInp.type = "checkbox";
+  tickInp.id = "modAssistTick";
+  tickInp.title = "sample-accurate woodblock/clap click on every note row to check chart sync";
+  const tickHelp = document.createElement("span");
+  tickHelp.className = "sHelp";
+  tickHelp.textContent = "Plays a crisp synthesized click on every note row so you can hear chart sync.";
+  tickRow.append(tickLbl, tickInp, tickHelp);
+
+  const hitRow = document.createElement("div");
+  hitRow.className = "mpRow";
+  const hitLbl = document.createElement("span");
+  hitLbl.textContent = "hit sound";
+  const hitSel = document.createElement("select");
+  hitSel.id = "modHitSound";
+  hitSel.title = "zero-latency synthesized percussion click on every note hit";
+  for (const [val, txt] of [["off", "Off"], ["clap", "Clap"], ["tick", "Tick"], ["soft", "Soft"]]) {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = txt;
+    hitSel.appendChild(opt);
+  }
+  const hitHelp = document.createElement("span");
+  hitHelp.className = "sHelp";
+  hitHelp.textContent = "Zero-latency WebAudio percussion click on every note hit (previews on change).";
+  hitRow.append(hitLbl, hitSel, hitHelp);
+
+  anchor.insertAdjacentElement("afterend", hitRow);
+  anchor.insertAdjacentElement("afterend", tickRow);
+
+  tickInp.addEventListener("change", () => {
+    mods.assistTick = tickInp.checked;
+    modsSave();
+    try { localStorage.setItem("stepgen.tick", mods.assistTick ? "1" : "0"); } catch (e) {}
+    if ($("tickBox")) $("tickBox").checked = mods.assistTick;
+    if (typeof audio !== "undefined" && audio.assistReset) audio.assistReset();
+    if (mods.assistTick && typeof audio !== "undefined" && audio.playAssistPreview) audio.playAssistPreview();
+  });
+  hitSel.addEventListener("change", () => {
+    const v = hitSel.value;
+    mods.hitSound = ["off", "clap", "tick", "soft"].includes(v) ? v : "off";
+    modsSave();
+    if (mods.hitSound !== "off" && typeof audio !== "undefined" && audio.playHitSound) audio.playHitSound(mods.hitSound);
+  });
+})();
 /** One-time migration to the audible clock (a0b64bb). Before it, notes ran one output latency AHEAD of the
  *  sound, and a global offset near that latency was the player cancelling it by hand (D set +48 ms against a
  *  measured 47). The clock now subtracts the latency itself, so keeping that offset would put him ~2x late.
@@ -14911,6 +15280,7 @@ function calFinish() {
   const mean = lag.reduce((a, b) => a + b, 0) / lag.length;
   const sd = Math.sqrt(lag.reduce((a, b) => a + (b - mean) ** 2, 0) / lag.length);
   mods.offset = Math.round(mean * 1000) / 1000; mods.avClock = 1; modsSave(); modsSyncUi();
+  if (typeof audio !== "undefined" && audio.assistReset) audio.assistReset();
   const ms = Math.round(mean * 1000);
   $("calStatus").textContent = `offset set to ${ms} ms (±${Math.round(sd * 1000)} ms over ${lag.length} taps)`;
   calSyncQs(`Synced: ${ms >= 0 ? "+" : ""}${ms} ms`, false);
@@ -15337,7 +15707,8 @@ function libMsdPoll() {
       const index = await r.json();
       const wasLoading = libKbLoading;
       libSetMeta(index);
-      const packs = Array.isArray(index.packs) ? index.packs : [];
+      const localPacks = Array.isArray(libAllPacks) ? libAllPacks.filter(p => p && p._local) : [];
+      const packs = [...localPacks, ...(Array.isArray(index.packs) ? index.packs : [])];
       if (wasLoading && !libKbLoading) { buildLibrary(packs); libTypeSync(); }
       else {
         const fresh = new Map();
@@ -15429,8 +15800,12 @@ async function loadLibrarySong(s, el, o) {   // o.quiet: a failed load returns w
       (libSelEl = el).classList.add("sel");
     }
     recordRecentSim(s.sim);
+    contSrc = el && el._it ? el._it.det : null;
+    if (el && libResDet && el.closest("details") === libResDet)
+      libResLoaded = s._pack || "";
     await routeFiles(s._localFiles, {
       skipLibraryAdd: true,
+      skipPersist: true,
       libEntry: s,
       libEl: el,
       chartIdx: o && typeof o.chartIdx === "number" ? o.chartIdx : undefined,
@@ -16172,7 +16547,776 @@ function insertFavBlock(open) {
 
 let libHasBuilt = false;
 
-function registerLocalLibraryPack(packName, entries) {
+/* ---- Persistent local song library (IndexedDB ddrLocalLib v1 + PC Folder Handles) ---- */
+const LOCAL_LIB_DB = "ddrLocalLib";
+const LOCAL_LIB_VER = 1;
+const LOCAL_LIB_PACKS_STORE = "packs";
+const LOCAL_LIB_HANDLES_STORE = "handles";
+let _localLibDbP = null;
+let _localDbWriteQ = Promise.resolve();
+let _localLibToastT = 0;
+let _resolveLocalLibReady = null;
+window._ddrLocalLibReady = new Promise(res => { _resolveLocalLibReady = res; });
+const localPackStats = new Map();       // packName -> { songs, bytes }
+const localPendingHandles = new Map();  // handleId -> { id, name, handle }
+const libLocalAutoOpened = new Set();
+
+function ensureLocalLibCss() {
+  if (document.getElementById("localLibCss")) return;
+  const st = document.createElement("style");
+  st.id = "localLibCss";
+  st.textContent = [
+    "#localLibBar {",
+    "  flex: none; margin: 0 12px 6px; padding: 6px 8px;",
+    "  border: 1px solid var(--line); border-radius: var(--r-sm, 6px);",
+    "  background: var(--lt-glass, rgb(from var(--bg2) r g b / 0.72));",
+    "  display: flex; flex-direction: column; gap: 6px;",
+    "}",
+    "#localLibBar[hidden], #localLibSummary[hidden], #localLibHandles[hidden] { display: none !important; }",
+    "#localLibSummary {",
+    "  font-size: 10.5px; font-weight: 600; letter-spacing: .04em;",
+    "  color: var(--dim); font-variant-numeric: tabular-nums; line-height: 1.35;",
+    "}",
+    "#localLibHandles { display: flex; flex-direction: column; gap: 4px; }",
+    ".localHandleChip { display: flex; align-items: center; gap: 4px; min-width: 0; }",
+    ".localHandleChip .localHandleBtn {",
+    "  flex: 1 1 0; min-width: 0; height: 26px; padding: 0 8px;",
+    "  border: 1px solid var(--accent-line, var(--accent)); border-radius: var(--r-sm, 6px);",
+    "  background: var(--accent-soft, rgb(from var(--accent) r g b / 0.14)); color: var(--text);",
+    "  font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .03em;",
+    "  cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;",
+    "}",
+    ".localHandleChip .localHandleBtn::after, .localHandleChip .localHandleForget::after,",
+    "#libList summary .localPackDel::after { display: none !important; }",
+    ".localHandleChip .localHandleBtn:hover {",
+    "  background: rgb(from var(--accent) r g b / 0.24); border-color: var(--accent);",
+    "}",
+    ".localHandleChip .localHandleForget {",
+    "  flex: none; width: 24px; height: 26px; padding: 0;",
+    "  border: 1px solid var(--line); border-radius: var(--r-sm, 6px);",
+    "  background: transparent; color: var(--dim); font-size: 11px; line-height: 1;",
+    "  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;",
+    "}",
+    ".localHandleChip .localHandleForget:hover { color: var(--bad, #ff5a5a); border-color: var(--bad, #ff5a5a); }",
+    "#libList summary.localPackSum { position: relative; padding-right: 28px; }",
+    "#libList summary .localPackDel {",
+    "  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);",
+    "  width: 20px; height: 20px; padding: 0; margin: 0;",
+    "  border: 1px solid transparent; border-radius: 4px; background: transparent;",
+    "  color: var(--dim); font-size: 11px; font-weight: 700; line-height: 1;",
+    "  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;",
+    "  opacity: 0.72; transition: opacity var(--ease, 120ms), color var(--ease, 120ms), border-color var(--ease, 120ms), background var(--ease, 120ms);",
+    "}",
+    "#libList summary:hover .localPackDel, #libList summary .localPackDel:focus-visible { opacity: 1; }",
+    "#libList summary .localPackDel:hover {",
+    "  color: var(--bad, #ff5a5a); border-color: rgb(from var(--bad, #ff5a5a) r g b / 0.55);",
+    "  background: rgb(from var(--bad, #ff5a5a) r g b / 0.14);",
+    "}",
+    ".qsActions button.localQsReconnect { border-color: var(--accent-line, var(--accent)) !important; }",
+    "#localLibToast {",
+    "  position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 8px); z-index: 95;",
+    "  max-width: min(460px, calc(100vw - 24px)); padding: 9px 14px;",
+    "  border-radius: var(--r-sm, 8px); background: rgb(from var(--bg2) r g b / 0.96); color: var(--text);",
+    "  border: 1px solid var(--accent-line, var(--accent)); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);",
+    "  font: 600 12px/1.35 system-ui, -apple-system, sans-serif;",
+    "  opacity: 0; pointer-events: none; transition: opacity 180ms ease, transform 180ms ease;",
+    "}",
+    "#localLibToast.on { opacity: 1; transform: translate(-50%, 0); }",
+    "#localLibToast.warn { border-color: var(--warn, #ffbe42); }",
+  ].join("\n");
+  document.head.appendChild(st);
+}
+
+function localLibToast(text, opts) {
+  if (!text) return;
+  ensureLocalLibCss();
+  let el = document.getElementById("localLibToast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "localLibToast";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    document.body.appendChild(el);
+  }
+  const warn = !!(opts && opts.warn);
+  const ms = (opts && typeof opts.duration === "number") ? opts.duration : (warn ? 5200 : 2600);
+  el.textContent = text;
+  el.classList.toggle("warn", warn);
+  el.classList.add("on");
+  clearTimeout(_localLibToastT);
+  _localLibToastT = setTimeout(() => el.classList.remove("on"), ms);
+}
+
+function isLocalLibQuotaError(err) {
+  if (!err) return false;
+  const name = String(err.name || "");
+  const msg = String(err.message || "");
+  return name === "QuotaExceededError"
+    || name === "NS_ERROR_DOM_QUOTA_REACHED"
+    || err.code === 22
+    || err.code === 1014
+    || /quota/i.test(name)
+    || /quota/i.test(msg);
+}
+
+function fmtLocalBytes(bytes) {
+  const b = Math.max(0, +bytes || 0);
+  if (b >= 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+  if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + " MB";
+  if (b >= 102400) return (b / (1024 * 1024)).toFixed(2) + " MB";
+  if (b >= 1024) return Math.max(1, Math.round(b / 1024)) + " KB";
+  return b + " B";
+}
+
+function openLocalLibDb() {
+  if (_localLibDbP) return _localLibDbP;
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  _localLibDbP = new Promise(resolve => {
+    try {
+      const req = indexedDB.open(LOCAL_LIB_DB, LOCAL_LIB_VER);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(LOCAL_LIB_PACKS_STORE)) {
+          db.createObjectStore(LOCAL_LIB_PACKS_STORE, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(LOCAL_LIB_HANDLES_STORE)) {
+          db.createObjectStore(LOCAL_LIB_HANDLES_STORE, { keyPath: "id" });
+        }
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => { try { db.close(); } catch (e) {} _localLibDbP = null; };
+        resolve(db);
+      };
+      req.onerror = () => { _localLibDbP = null; resolve(null); };
+      req.onblocked = () => { _localLibDbP = null; resolve(null); };
+    } catch (e) {
+      _localLibDbP = null;
+      resolve(null);
+    }
+  });
+  return _localLibDbP;
+}
+
+function idbGet(db, storeName, key) {
+  return new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction(storeName, "readonly");
+      const req = tx.objectStore(storeName).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error("IndexedDB read failed"));
+      tx.onabort = () => reject(tx.error || new Error("IndexedDB read aborted"));
+    } catch (e) { reject(e); }
+  });
+}
+
+function idbGetAll(db, storeName) {
+  return new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction(storeName, "readonly");
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => reject(req.error || new Error("IndexedDB scan failed"));
+      tx.onabort = () => reject(tx.error || new Error("IndexedDB scan aborted"));
+    } catch (e) { reject(e); }
+  });
+}
+
+function idbPut(db, storeName, value) {
+  return new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction(storeName, "readwrite");
+      const req = tx.objectStore(storeName).put(value);
+      let settled = false;
+      const fail = err => { if (!settled) { settled = true; reject(err || new Error("IndexedDB write failed")); } };
+      req.onerror = () => fail(req.error || tx.error);
+      tx.onerror = () => fail(tx.error || req.error);
+      tx.onabort = () => fail(tx.error || req.error);
+      tx.oncomplete = () => { if (!settled) { settled = true; resolve(); } };
+    } catch (e) { reject(e); }
+  });
+}
+
+function idbDelete(db, storeName, key) {
+  return new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction(storeName, "readwrite");
+      const req = tx.objectStore(storeName).delete(key);
+      let settled = false;
+      const fail = err => { if (!settled) { settled = true; reject(err || new Error("IndexedDB delete failed")); } };
+      req.onerror = () => fail(req.error || tx.error);
+      tx.onerror = () => fail(tx.error || req.error);
+      tx.onabort = () => fail(tx.error || req.error);
+      tx.oncomplete = () => { if (!settled) { settled = true; resolve(); } };
+    } catch (e) { reject(e); }
+  });
+}
+
+function readLocalFileBuffer(file) {
+  if (typeof file.arrayBuffer === "function") return file.arrayBuffer();
+  return new Response(file).arrayBuffer();
+}
+
+async function serializeLocalSong(entry) {
+  const rawList = Array.isArray(entry._localFiles) ? entry._localFiles.filter(Boolean) : [];
+  const filtered = typeof isImportableMedia === "function"
+    ? rawList.filter(f => isImportableMedia(f.name))
+    : rawList;
+  const srcFiles = filtered.length ? filtered : rawList;
+  const files = [];
+  let bytes = 0;
+  for (const f of srcFiles) {
+    const buf = await readLocalFileBuffer(f);
+    const sz = buf.byteLength || 0;
+    bytes += sz;
+    const type = f.type || "application/octet-stream";
+    files.push({
+      name: f.name,
+      relPath: typeof _fileRelPath === "function" ? _fileRelPath(f) : (f._relPath || f.webkitRelativePath || f.name),
+      type,
+      lastModified: f.lastModified || 0,
+      size: sz,
+      data: new Blob([buf], { type }),
+    });
+  }
+  const songRec = {
+    title: entry.title || entry.folder || "",
+    artist: entry.artist || "",
+    folder: entry.folder || "",
+    sim: entry.sim,
+    bpm: entry.bpm || 120,
+    sample_start: typeof entry.sample_start === "number" ? entry.sample_start : undefined,
+    sample_len: typeof entry.sample_len === "number" ? entry.sample_len : undefined,
+    charts: Array.isArray(entry.charts) ? entry.charts : [],
+    mode: entry.mode || undefined,
+    mtime: entry.mtime || Date.now() / 1000,
+    primaryAudioName: entry._primaryAudioName || null,
+    files,
+  };
+  return { songRec, bytes };
+}
+
+function localSongRecordBytes(songRec) {
+  let bytes = 0;
+  for (const fr of Array.isArray(songRec && songRec.files) ? songRec.files : []) {
+    if (typeof fr.size === "number") bytes += fr.size;
+    else if (fr.data && typeof fr.data.size === "number") bytes += fr.data.size;
+    else if (fr.data && typeof fr.data.byteLength === "number") bytes += fr.data.byteLength;
+    else if (fr.blob && typeof fr.blob.size === "number") bytes += fr.blob.size;
+  }
+  return bytes;
+}
+
+function hydrateLocalSong(songRec, packName) {
+  const files = [];
+  for (const fr of Array.isArray(songRec && songRec.files) ? songRec.files : []) {
+    const raw = fr.data || fr.blob;
+    if (!raw || !fr.name) continue;
+    const f = new File([raw], fr.name, {
+      type: fr.type || "application/octet-stream",
+      lastModified: fr.lastModified || 0,
+    });
+    if (fr.relPath) f._relPath = fr.relPath;
+    files.push(f);
+  }
+  let primaryAudio = null;
+  if (songRec.primaryAudioName) {
+    const want = songRec.primaryAudioName.toLowerCase();
+    primaryAudio = files.find(f => f.name.toLowerCase() === want) || null;
+  }
+  if (!primaryAudio && typeof isAudioName === "function") {
+    const auds = files.filter(f => isAudioName(f.name));
+    const nonPrev = auds.filter(f => !/^preview\./i.test(f.name));
+    primaryAudio = (nonPrev.length ? nonPrev : auds)[0] || null;
+  }
+  return {
+    title: songRec.title || songRec.folder || "",
+    artist: songRec.artist || "",
+    folder: songRec.folder || "",
+    sim: songRec.sim,
+    audio: primaryAudio ? URL.createObjectURL(primaryAudio) : null,
+    bpm: songRec.bpm || 120,
+    sample_start: typeof songRec.sample_start === "number" ? songRec.sample_start : undefined,
+    sample_len: typeof songRec.sample_len === "number" ? songRec.sample_len : undefined,
+    charts: Array.isArray(songRec.charts) ? songRec.charts : [],
+    mode: songRec.mode || undefined,
+    mtime: songRec.mtime || Date.now() / 1000,
+    _pack: packName,
+    _primaryAudioName: primaryAudio ? primaryAudio.name : null,
+    _localFiles: files,
+    _localPersisted: true,
+  };
+}
+
+function queueLocalDbOp(fn) {
+  const p = _localDbWriteQ.then(fn, fn);
+  _localDbWriteQ = p.catch(() => {});
+  return p;
+}
+
+function persistLocalPackToDb(packName, newEntries) {
+  if (!packName || !Array.isArray(newEntries) || !newEntries.length) return Promise.resolve(false);
+  return queueLocalDbOp(async () => {
+    const db = await openLocalLibDb();
+    if (!db) return false;
+    try {
+      const serialized = [];
+      for (const e of newEntries) {
+        const { songRec } = await serializeLocalSong(e);
+        if (songRec.files.length) serialized.push(songRec);
+      }
+      if (!serialized.length) return false;
+      const existing = await idbGet(db, LOCAL_LIB_PACKS_STORE, packName);
+      const bySim = new Map();
+      if (existing && Array.isArray(existing.songs)) {
+        for (const s of existing.songs) if (s && s.sim) bySim.set(s.sim, s);
+      }
+      for (const s of serialized) bySim.set(s.sim, s);
+      const songs = [...bySim.values()];
+      let totalBytes = 0;
+      for (const s of songs) totalBytes += localSongRecordBytes(s);
+      await idbPut(db, LOCAL_LIB_PACKS_STORE, {
+        id: packName,
+        pack: packName,
+        updatedAt: Date.now(),
+        totalBytes,
+        songs,
+      });
+      localPackStats.set(packName, { songs: songs.length, bytes: totalBytes });
+      const livePack = Array.isArray(libAllPacks) ? libAllPacks.find(p => p && p.pack === packName) : null;
+      if (livePack) {
+        livePack._persisted = true;
+        livePack._localBytes = totalBytes;
+      }
+      syncLocalLibUi();
+      return true;
+    } catch (err) {
+      if (!localPackStats.has(packName)) {
+        const livePack = Array.isArray(libAllPacks) ? libAllPacks.find(p => p && p.pack === packName) : null;
+        if (livePack) livePack._persisted = false;
+      }
+      syncLocalLibUi();
+      if (isLocalLibQuotaError(err)) {
+        localLibToast("Browser storage is full — songs will play now, but couldn't be saved for reload. Remove a local pack to free space.", { warn: true, duration: 5500 });
+      } else {
+        localLibToast("Could not save \"" + packName + "\" to browser storage (" + ((err && err.message) || "storage unavailable") + ").", { warn: true });
+      }
+      return false;
+    }
+  });
+}
+
+function deleteLocalPackFromDb(packName) {
+  if (!packName) return Promise.resolve(false);
+  return queueLocalDbOp(async () => {
+    const db = await openLocalLibDb();
+    if (!db) return false;
+    try {
+      await idbDelete(db, LOCAL_LIB_PACKS_STORE, packName);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  });
+}
+
+function saveLocalHandleToDb(rec) {
+  if (!rec || !rec.id || !rec.handle) return Promise.resolve(false);
+  return queueLocalDbOp(async () => {
+    const db = await openLocalLibDb();
+    if (!db) return false;
+    try {
+      await idbPut(db, LOCAL_LIB_HANDLES_STORE, {
+        id: rec.id,
+        name: rec.name || rec.handle.name || "Folder",
+        handle: rec.handle,
+        savedAt: rec.savedAt || Date.now(),
+      });
+      return true;
+    } catch (err) {
+      return false;
+    }
+  });
+}
+
+function deleteLocalHandleFromDb(handleId) {
+  if (!handleId) return Promise.resolve(false);
+  return queueLocalDbOp(async () => {
+    const db = await openLocalLibDb();
+    if (!db) return false;
+    try {
+      await idbDelete(db, LOCAL_LIB_HANDLES_STORE, handleId);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  });
+}
+
+function revokeLocalPackUrls(pack) {
+  if (!pack || !Array.isArray(pack.songs)) return;
+  for (const s of pack.songs) {
+    if (s && typeof s.audio === "string" && s.audio.startsWith("blob:")) {
+      try { URL.revokeObjectURL(s.audio); } catch (e) {}
+    }
+  }
+}
+
+async function removeLocalLibraryPack(packName) {
+  const packs = Array.isArray(libAllPacks) ? [...libAllPacks] : [];
+  const idx = packs.findIndex(p => p && p.pack === packName && p._local);
+  if (idx < 0) return;
+  const removed = packs.splice(idx, 1)[0];
+  revokeLocalPackUrls(removed);
+  libLocalAutoOpened.delete(packName);
+  const wasPersisted = !!removed._persisted || localPackStats.has(packName);
+  if (wasPersisted) {
+    localPackStats.delete(packName);
+    await deleteLocalPackFromDb(packName);
+  }
+  const handleId = removed._fromHandle || "";
+  if (handleId && !packs.some(p => p && p._fromHandle === handleId)) {
+    localPendingHandles.delete(handleId);
+    await deleteLocalHandleFromDb(handleId);
+  }
+  if (app.libEntry && app.libEntry._pack === packName) app.libEntry = null;
+  buildLibrary(packs);
+  if (typeof songPicker === "object" && songPicker && typeof songPicker.refresh === "function") {
+    songPicker.refresh();
+  }
+  if (typeof window.qsRefresh === "function") window.qsRefresh();
+  localLibToast(handleId
+    ? `Unlinked folder pack "${packName}".`
+    : `Removed "${packName}" from local library.`);
+}
+
+async function forgetLocalFolderHandle(handleId) {
+  const rec = localPendingHandles.get(handleId);
+  localPendingHandles.delete(handleId);
+  await deleteLocalHandleFromDb(handleId);
+  const packs = Array.isArray(libAllPacks) ? [...libAllPacks] : [];
+  const kept = [];
+  let changed = false;
+  for (const p of packs) {
+    if (p && p._fromHandle === handleId) {
+      revokeLocalPackUrls(p);
+      libLocalAutoOpened.delete(p.pack);
+      changed = true;
+    } else kept.push(p);
+  }
+  if (changed) {
+    buildLibrary(kept);
+    if (typeof songPicker === "object" && songPicker && typeof songPicker.refresh === "function") songPicker.refresh();
+    if (typeof window.qsRefresh === "function") window.qsRefresh();
+  } else {
+    syncLocalLibUi();
+  }
+  if (rec) localLibToast(`Removed saved folder "${rec.name}".`);
+}
+
+async function scanDirectoryHandle(dirHandle, prefix, outFiles, depth) {
+  if (!dirHandle || depth > 6) return;
+  for await (const entry of dirHandle.values()) {
+    if (!entry || !entry.name || entry.name[0] === "." || entry.name === "__MACOSX") continue;
+    const rel = prefix ? (prefix + "/" + entry.name) : entry.name;
+    if (entry.kind === "directory") {
+      await scanDirectoryHandle(entry, rel, outFiles, depth + 1);
+    } else if (entry.kind === "file") {
+      if (typeof isImportableMedia === "function" && !isImportableMedia(entry.name)) continue;
+      try {
+        const f = await entry.getFile();
+        f._relPath = rel;
+        outFiles.push(f);
+      } catch (e) {}
+    }
+  }
+}
+
+async function scanAndHydrateDirectoryHandle(handleId, dirHandle, opts) {
+  const folderName = (dirHandle && dirHandle.name) || "Folder";
+  const files = [];
+  try {
+    await scanDirectoryHandle(dirHandle, folderName, files, 0);
+  } catch (err) {
+    if (opts && opts.interactive) {
+      localLibToast(`Could not read "${folderName}": ${(err && err.message) || "permission denied"}`, { warn: true });
+    }
+    return 0;
+  }
+  const byDir = new Map();
+  for (const f of files) {
+    const rp = typeof _fileRelPath === "function" ? _fileRelPath(f) : (f._relPath || f.name);
+    const slash = rp.lastIndexOf("/");
+    const dir = slash >= 0 ? rp.slice(0, slash) : "";
+    let arr = byDir.get(dir);
+    if (!arr) { arr = []; byDir.set(dir, arr); }
+    arr.push(f);
+  }
+  const simDirs = [...byDir.entries()].filter(([, arr]) => arr.some(f => typeof isSimfileName === "function" && isSimfileName(f.name)));
+  if (!simDirs.length) {
+    if (opts && opts.interactive) {
+      localLibToast(`No StepMania or Clone Hero charts found in "${folderName}".`, { warn: true });
+    }
+    return 0;
+  }
+  // Preserve sub-pack folders when linking a StepMania/Clone Hero Songs/ root
+  const byPack = new Map();
+  for (const [dirKey, arr] of simDirs) {
+    const segs = dirKey.split("/").filter(Boolean);
+    const packName = segs.length >= 3 ? (folderName + " · " + segs[1]) : ("Folder · " + folderName);
+    let list = byPack.get(packName);
+    if (!list) { list = []; byPack.set(packName, list); }
+    list.push([dirKey, arr]);
+  }
+  // Drop any stale packs previously scanned from this same handle
+  if (Array.isArray(libAllPacks)) {
+    const kept = [];
+    for (const p of libAllPacks) {
+      if (p && p._fromHandle === handleId) revokeLocalPackUrls(p);
+      else kept.push(p);
+    }
+    libAllPacks = kept;
+  }
+  let totalSongs = 0;
+  let firstEntry = null;
+  let firstPackName = "";
+  for (const [packName, groups] of byPack.entries()) {
+    const entries = [];
+    for (const [dirKey, arr] of groups) {
+      const ent = typeof _buildLocalEntryFromGroup === "function"
+        ? await _buildLocalEntryFromGroup(dirKey, arr, packName) : null;
+      if (ent) entries.push(ent);
+    }
+    if (!entries.length) continue;
+    totalSongs += entries.length;
+    if (!firstEntry) { firstEntry = entries[0]; firstPackName = packName; }
+    registerLocalLibraryPack(packName, entries, {
+      persisted: false,
+      handleId,
+      handleName: folderName,
+      replace: true,
+    });
+  }
+  if (!totalSongs) return 0;
+  localPendingHandles.delete(handleId);
+  syncLocalLibUi();
+  if (opts && opts.interactive) {
+    localLibToast(`Linked "${folderName}": ${totalSongs} ${totalSongs === 1 ? "song" : "songs"} ready (direct from disk).`);
+  }
+  if (opts && opts.loadFirst && firstEntry && typeof routeFiles === "function") {
+    await routeFiles(firstEntry._localFiles, { skipLibraryAdd: true, skipPersist: true, libEntry: firstEntry });
+  }
+  if (opts && opts.openPickerIfMulti && totalSongs > 1 && typeof songPicker === "object" && songPicker) {
+    songPicker.open({ pack: firstPackName });
+  }
+  return totalSongs;
+}
+
+async function reconnectLocalFolderHandle(handleId) {
+  const rec = localPendingHandles.get(handleId);
+  if (!rec || !rec.handle) return;
+  try {
+    let perm = "prompt";
+    if (typeof rec.handle.requestPermission === "function") {
+      perm = await rec.handle.requestPermission({ mode: "read" });
+    }
+    if (perm !== "granted") {
+      localLibToast(`Read permission needed to reconnect "${rec.name}".`, { warn: true });
+      return;
+    }
+    localPendingHandles.delete(handleId);
+    syncLocalLibUi();
+    await scanAndHydrateDirectoryHandle(rec.id, rec.handle, {
+      loadFirst: !app.song,
+      openPickerIfMulti: false,
+      interactive: true,
+    });
+  } catch (err) {
+    if (err && err.name === "NotFoundError") {
+      localPendingHandles.delete(handleId);
+      await deleteLocalHandleFromDb(handleId);
+      syncLocalLibUi();
+      localLibToast(`Folder "${rec.name}" was moved or deleted — saved link removed.`, { warn: true });
+    } else {
+      localLibToast(`Could not reconnect "${rec.name}": ${(err && err.message) || "permission denied"}`, { warn: true });
+    }
+  }
+}
+
+async function pickLocalDirectoryHandle() {
+  let dirHandle;
+  try {
+    dirHandle = await window.showDirectoryPicker({ mode: "read" });
+  } catch (err) {
+    if (err && (err.name === "AbortError" || err.name === "NotAllowedError")) return;
+    if (ui && ui.dirInput) {
+      ui.dirInput._fallbackPick = true;
+      try { ui.dirInput.click(); } finally { ui.dirInput._fallbackPick = false; }
+    }
+    return;
+  }
+  if (!dirHandle) return;
+  const name = dirHandle.name || "Folder";
+  const handleId = "folder:" + name;
+  await saveLocalHandleToDb({ id: handleId, name, handle: dirHandle, savedAt: Date.now() });
+  await scanAndHydrateDirectoryHandle(handleId, dirHandle, {
+    loadFirst: true,
+    openPickerIfMulti: true,
+    interactive: true,
+  });
+}
+
+function syncLocalLibUi() {
+  ensureLocalLibCss();
+  const lib = $("library");
+  if (lib) {
+    let bar = document.getElementById("localLibBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "localLibBar";
+      bar.hidden = true;
+      const sum = document.createElement("div");
+      sum.id = "localLibSummary";
+      sum.hidden = true;
+      const hBox = document.createElement("div");
+      hBox.id = "localLibHandles";
+      hBox.hidden = true;
+      bar.append(sum, hBox);
+      const anchor = $("regenPanel") || $("libList");
+      if (anchor && anchor.parentNode === lib) lib.insertBefore(bar, anchor);
+      else lib.appendChild(bar);
+    }
+    const sumEl = document.getElementById("localLibSummary");
+    const hBox = document.getElementById("localLibHandles");
+    let persistedSongs = 0;
+    let persistedBytes = 0;
+    for (const st of localPackStats.values()) {
+      persistedSongs += st.songs || 0;
+      persistedBytes += st.bytes || 0;
+    }
+    let linkedSongs = 0;
+    for (const p of Array.isArray(libAllPacks) ? libAllPacks : []) {
+      if (p && p._fromHandle && Array.isArray(p.songs)) linkedSongs += p.songs.length;
+    }
+    if (sumEl) {
+      if (persistedSongs > 0) {
+        const sWord = persistedSongs === 1 ? "song" : "songs";
+        const extra = linkedSongs > 0 ? ` · ${linkedSongs} linked` : "";
+        sumEl.textContent = `Local library: ${persistedSongs} ${sWord} · ${fmtLocalBytes(persistedBytes)}${extra}`;
+        sumEl.hidden = false;
+      } else if (linkedSongs > 0) {
+        const sWord = linkedSongs === 1 ? "song" : "songs";
+        sumEl.textContent = `Linked folder: ${linkedSongs} ${sWord} (direct disk)`;
+        sumEl.hidden = false;
+      } else {
+        sumEl.textContent = "";
+        sumEl.hidden = true;
+      }
+    }
+    if (hBox) {
+      hBox.replaceChildren();
+      if (localPendingHandles.size > 0) {
+        for (const rec of localPendingHandles.values()) {
+          const chip = document.createElement("div");
+          chip.className = "localHandleChip";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "localHandleBtn";
+          btn.textContent = "↻ Reconnect " + rec.name;
+          btn.title = `Grant read access to re-scan "${rec.name}" without copying files`;
+          btn.addEventListener("click", () => reconnectLocalFolderHandle(rec.id));
+          const forget = document.createElement("button");
+          forget.type = "button";
+          forget.className = "localHandleForget";
+          forget.textContent = "✕";
+          forget.title = `Forget saved folder "${rec.name}"`;
+          forget.setAttribute("aria-label", forget.title);
+          forget.addEventListener("click", () => forgetLocalFolderHandle(rec.id));
+          chip.append(btn, forget);
+          hBox.appendChild(chip);
+        }
+        hBox.hidden = false;
+      } else {
+        hBox.hidden = true;
+      }
+    }
+    bar.hidden = !!(sumEl && sumEl.hidden) && !!(hBox && hBox.hidden);
+    if (localPendingHandles.size > 0) document.body.classList.add("hasLibrary");
+  }
+  // Surface low-clutter 1-click Reconnect button(s) in Quick Start when pending handles exist
+  const qsActs = document.querySelector("#qsCard .qsActions");
+  if (qsActs) {
+    for (const old of [...qsActs.querySelectorAll(".localQsReconnect")]) old.remove();
+    for (const rec of localPendingHandles.values()) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "localQsReconnect";
+      btn.textContent = "↻ Reconnect " + rec.name;
+      btn.title = `Grant read access to re-scan "${rec.name}" without copying files`;
+      btn.addEventListener("click", () => reconnectLocalFolderHandle(rec.id));
+      qsActs.appendChild(btn);
+    }
+  }
+}
+
+async function hydrateLocalLibrary() {
+  try {
+    const db = await openLocalLibDb();
+    if (!db) { syncLocalLibUi(); return; }
+    // 1. Hydrate persisted IndexedDB packs
+    let packRecs = [];
+    try { packRecs = await idbGetAll(db, LOCAL_LIB_PACKS_STORE); } catch (e) {}
+    packRecs.sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0));
+    for (const rec of packRecs) {
+      if (!rec || !Array.isArray(rec.songs) || !rec.songs.length) continue;
+      const packName = rec.pack || rec.id;
+      const entries = [];
+      let totalBytes = 0;
+      for (const sr of rec.songs) {
+        const ent = hydrateLocalSong(sr, packName);
+        if (ent && ent._localFiles && ent._localFiles.length) {
+          entries.push(ent);
+          totalBytes += localSongRecordBytes(sr);
+        }
+      }
+      if (!entries.length) continue;
+      localPackStats.set(packName, { songs: entries.length, bytes: totalBytes });
+      registerLocalLibraryPack(packName, entries, { persisted: true, bytes: totalBytes });
+    }
+    // 2. Check saved PC folder handles (auto-hydrate quietly if granted, else show Reconnect chip)
+    let handleRecs = [];
+    try { handleRecs = await idbGetAll(db, LOCAL_LIB_HANDLES_STORE); } catch (e) {}
+    for (const rec of handleRecs) {
+      if (!rec || !rec.id || !rec.handle) continue;
+      let perm = "prompt";
+      try {
+        if (typeof rec.handle.queryPermission === "function") {
+          perm = await rec.handle.queryPermission({ mode: "read" });
+        }
+      } catch (e) { perm = "prompt"; }
+      if (perm === "granted") {
+        await scanAndHydrateDirectoryHandle(rec.id, rec.handle, {
+          loadFirst: false,
+          openPickerIfMulti: false,
+          interactive: false,
+        });
+      } else {
+        localPendingHandles.set(rec.id, {
+          id: rec.id,
+          name: rec.name || rec.handle.name || "Folder",
+          handle: rec.handle,
+        });
+      }
+    }
+    syncLocalLibUi();
+  } catch (e) {
+    syncLocalLibUi();
+  } finally {
+    if (_resolveLocalLibReady) { _resolveLocalLibReady(true); _resolveLocalLibReady = null; }
+  }
+}
+
+function registerLocalLibraryPack(packName, entries, meta) {
   if (!Array.isArray(entries) || !entries.length) return;
   const packs = Array.isArray(libAllPacks) ? [...libAllPacks] : [];
   let target = packs.find(p => p && p.pack === packName);
@@ -16180,8 +17324,20 @@ function registerLocalLibraryPack(packName, entries) {
     target = { pack: packName, songs: [], _local: true };
     packs.unshift(target);
   }
-  const bySim = new Map((target.songs || []).map(s => [s.sim, s]));
+  target._local = true;
+  if (meta && typeof meta.persisted === "boolean") target._persisted = meta.persisted;
+  if (meta && typeof meta.bytes === "number") target._localBytes = meta.bytes;
+  if (meta && meta.handleId) {
+    target._fromHandle = meta.handleId;
+    target._handleName = meta.handleName || "";
+  }
+  const bySim = (meta && meta.replace) ? new Map() : new Map((target.songs || []).map(s => [s.sim, s]));
+  if (meta && meta.replace) revokeLocalPackUrls(target);
   for (const e of entries) {
+    const prev = bySim.get(e.sim);
+    if (prev && prev !== e && typeof prev.audio === "string" && prev.audio.startsWith("blob:") && prev.audio !== e.audio) {
+      try { URL.revokeObjectURL(prev.audio); } catch (err) {}
+    }
     e._pack = packName;
     bySim.set(e.sim, e);
   }
@@ -16190,6 +17346,7 @@ function registerLocalLibraryPack(packName, entries) {
   if (typeof songPicker === "object" && songPicker && typeof songPicker.refresh === "function") {
     songPicker.refresh();
   }
+  if (typeof window.qsRefresh === "function") window.qsRefresh();
 }
 
 function buildLibrary(packs) {
@@ -16219,7 +17376,9 @@ function buildLibrary(packs) {
   packs.forEach(p => {
     const det = document.createElement("details");
     det.dataset.pack = p.pack;
-    det.open = openPacks.has(p.pack) || (!!autoOpenPack && p.pack === autoOpenPack);
+    const firstLocalOpen = !!(p._local && p.songs.length && !libLocalAutoOpened.has(p.pack));
+    if (firstLocalOpen) libLocalAutoOpened.add(p.pack);
+    det.open = openPacks.has(p.pack) || firstLocalOpen || (!!autoOpenPack && p.pack === autoOpenPack);
     if (p.pack === "generated" || p.pack.startsWith("generated "))
       wireDropTarget(det, p.pack === "generated" ? ""
         : p.pack.replace(/^generated\s*\u00b7\s*/, ""));
@@ -16230,6 +17389,25 @@ function buildLibrary(packs) {
     cnt.className = "cnt";
     cnt.textContent = "(" + p.songs.length + ")";
     sum.appendChild(cnt);
+    if (p._local) {
+      sum.classList.add("localPackSum");
+      det.dataset.localPack = "1";
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "localPackDel";
+      del.textContent = "✕";
+      const isLinked = !!p._fromHandle;
+      del.title = isLinked
+        ? `Unlink folder "${p._handleName || p.pack}"`
+        : `Remove "${p.pack}" from local library`;
+      del.setAttribute("aria-label", del.title);
+      del.addEventListener("click", e => {
+        e.preventDefault();
+        e.stopPropagation();
+        removeLocalLibraryPack(p.pack);
+      });
+      sum.appendChild(del);
+    }
     det.appendChild(sum);
     const P = libPackBody(det);
     for (const s of p.songs) {
@@ -16252,6 +17430,7 @@ function buildLibrary(packs) {
   applyLibSort();
   applyLibFilter();
   libHasBuilt = true;
+  syncLocalLibUi();
   const msg = ui.emptyMsg.firstElementChild;
   if (msg) {
     const kbWait = libType === "keyboard" && libKbLoading;
@@ -16353,7 +17532,8 @@ async function refreshLibrary() {
   const index = await r.json();
   applyGuestMode(index);
   libSetMeta(index);
-  buildLibrary(Array.isArray(index.packs) ? index.packs : []);
+  const localPacks = Array.isArray(libAllPacks) ? libAllPacks.filter(p => p && p._local) : [];
+  buildLibrary([...localPacks, ...(Array.isArray(index.packs) ? index.packs : [])]);
   libTypeSync(); libMsdPoll();
   fillStyles(index);
   bg.pool = Array.isArray(index.videos) ? index.videos : [];
@@ -16367,6 +17547,10 @@ async function refreshLibrary() {
 
 async function initLibrary() {
   if (!window.SG_STATIC && await settingsSeed()) return;   // first run with a shipped settings file: reloading
+  const finishLocalHydrate = async () => {
+    await hydrateLocalLibrary();
+    if (typeof window.qsRefresh === "function") window.qsRefresh();
+  };
   const loadStaticThemes = async () => {
     document.body.classList.add("staticMode");
     document.body.classList.toggle("canGenerate", false);
@@ -16393,7 +17577,7 @@ async function initLibrary() {
         }
       }
     } catch (e) {}
-    if (typeof window.qsRefresh === "function") window.qsRefresh();
+    await finishLocalHydrate();
   };
   if (window.SG_STATIC) {
     await loadStaticThemes();
@@ -16426,20 +17610,22 @@ async function initLibrary() {
     themesLoaded(index.themes);   // themes/<id>/ folders join the palette list + mixer (even if 0 packs)
     if (typeof genSyncQuota === "function") genSyncQuota(index.gen_quota, index.gen_capabilities);
   }
-  const packs = index && Array.isArray(index.packs) ? index.packs : null;
-  if (!packs || !packs.length) return;
-  libSetMeta(index);
-  buildLibrary(packs); // also reveals the Generate panel (it lives in #library)
-  libTypeSync(); libMsdPoll();
-  fillStyles(index);
-  bg.pool = Array.isArray(index.videos) ? index.videos : [];
-  bgSyncUi(); bgApply();
-  skin.list = Array.isArray(index.skins) ? index.skins : [];
-  skinSyncUi(); skinApply();
-  genSyncFeel();
-  genResume();   // a reload mid-generation re-attaches to the server-side job
+  const packs = index && Array.isArray(index.packs) ? index.packs : [];
+  if (packs.length) {
+    libSetMeta(index);
+    buildLibrary(packs); // also reveals the Generate panel (it lives in #library)
+    libTypeSync(); libMsdPoll();
+    fillStyles(index);
+    bg.pool = Array.isArray(index.videos) ? index.videos : [];
+    bgSyncUi(); bgApply();
+    skin.list = Array.isArray(index.skins) ? index.skins : [];
+    skinSyncUi(); skinApply();
+    genSyncFeel();
+    genResume();   // a reload mid-generation re-attaches to the server-side job
+  }
+  await finishLocalHydrate();
   // Pre-warm the first recent or starter song during idle desktop boot so 1-click Play is instant
-  if (typeof matchMedia === "function" && !matchMedia("(max-width: 840px)").matches) {
+  if (packs.length && typeof matchMedia === "function" && !matchMedia("(max-width: 840px)").matches) {
     setTimeout(() => {
       if (app.song || audio.playing) return;
       const recent = loadRecentSims();
@@ -17445,6 +18631,1021 @@ $("scoreBkImport").addEventListener("change", async () => {
   else scoreBackupLoad(await f.text());
   inp.value = "";
 });
+
+/* ---- 1-Click Discord Score Card PNG (1200x630 offscreen canvas + Results hook) ---- */
+(() => {
+  const SC_W = 1200, SC_H = 630;
+  const SC_DIFF_COLORS = {
+    beginner: "#5ee6ff",
+    easy: "#56e878",
+    medium: "#ffd23f",
+    hard: "#ff6b6b",
+    challenge: "#d28cff",
+    edit: "#b8c2d6",
+  };
+  let _probeCtx = null;
+
+  function _scProbe() {
+    if (!_probeCtx) {
+      const c = document.createElement("canvas");
+      c.width = 1; c.height = 1;
+      _probeCtx = c.getContext("2d", { willReadFrequently: true });
+    }
+    return _probeCtx;
+  }
+
+  function _scResolveRgb(cssVal, fallback) {
+    const fb = fallback || [16, 16, 16];
+    const s = String(cssVal || "").trim();
+    if (!s) return { r: fb[0], g: fb[1], b: fb[2], a: 1 };
+    const ctx = _scProbe();
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = "rgba(0,0,0,0)";
+    try { ctx.fillStyle = s; } catch (e) { return { r: fb[0], g: fb[1], b: fb[2], a: 1 }; }
+    ctx.fillRect(0, 0, 1, 1);
+    const d = ctx.getImageData(0, 0, 1, 1).data;
+    if (!d[3]) return { r: fb[0], g: fb[1], b: fb[2], a: 1 };
+    return { r: d[0], g: d[1], b: d[2], a: d[3] / 255 };
+  }
+
+  function _scRgba(c, alpha) {
+    const a = alpha == null ? (c.a == null ? 1 : c.a) : alpha;
+    return `rgba(${c.r | 0},${c.g | 0},${c.b | 0},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+  }
+
+  function _scLum(c) {
+    const f = v => {
+      const n = v / 255;
+      return n <= 0.04045 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+
+  function _scContrast(a, b) {
+    const la = _scLum(a), lb = _scLum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  function _scMix(a, b, t) {
+    return {
+      r: Math.round(a.r + (b.r - a.r) * t),
+      g: Math.round(a.g + (b.g - a.g) * t),
+      b: Math.round(a.b + (b.b - a.b) * t),
+      a: 1,
+    };
+  }
+
+  function _scEnsureContrast(fg, bg, minRatio) {
+    if (_scContrast(fg, bg) >= minRatio) return fg;
+    const target = _scLum(bg) > 0.45 ? { r: 10, g: 12, b: 18, a: 1 } : { r: 248, g: 251, b: 255, a: 1 };
+    let cur = fg;
+    for (let i = 1; i <= 14; i++) {
+      cur = _scMix(fg, target, i / 14);
+      if (_scContrast(cur, bg) >= minRatio) return cur;
+    }
+    return target;
+  }
+
+  function _scPickInk(bg) {
+    const dark = { r: 8, g: 14, b: 24, a: 1 };
+    const light = { r: 248, g: 251, b: 255, a: 1 };
+    return _scContrast(dark, bg) >= _scContrast(light, bg) ? dark : light;
+  }
+
+  function _scRoundRect(ctx, x, y, w, h, r) {
+    const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function _scEllipsis(ctx, text, maxW) {
+    const s = String(text || "");
+    if (!s || ctx.measureText(s).width <= maxW) return s;
+    const ell = "\u2026";
+    let lo = 0, hi = s.length;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (ctx.measureText(s.slice(0, mid) + ell).width <= maxW) lo = mid;
+      else hi = mid - 1;
+    }
+    return s.slice(0, Math.max(0, lo)).trimEnd() + ell;
+  }
+
+  function _scTokens() {
+    const cs = getComputedStyle(document.documentElement);
+    const get = k => cs.getPropertyValue(k).trim();
+    const bg = _scResolveRgb(get("--bg"), [11, 18, 38]);
+    const bg2 = _scResolveRgb(get("--bg2"), [20, 28, 48]);
+    const accent = _scResolveRgb(get("--accent"), [0, 240, 255]);
+    const text = _scResolveRgb(get("--text"), [236, 242, 252]);
+    const dim = _scResolveRgb(get("--dim"), [150, 162, 184]);
+    const lineRaw = get("--line");
+    const line = lineRaw ? _scResolveRgb(lineRaw, [accent.r, accent.g, accent.b]) : { r: accent.r, g: accent.g, b: accent.b, a: 0.2 };
+    const isLight = _scLum(bg) > 0.45;
+    const surface = _scContrast(bg, bg2) < 1.06
+      ? _scMix(bg2, isLight ? { r: 0, g: 0, b: 0, a: 1 } : { r: 255, g: 255, b: 255, a: 1 }, 0.05)
+      : bg2;
+    const well = isLight
+      ? _scMix(bg, { r: 0, g: 0, b: 0, a: 1 }, 0.06)
+      : _scMix(bg, { r: 0, g: 0, b: 0, a: 1 }, 0.32);
+    const bodyFont = (getComputedStyle(document.body).fontFamily || "system-ui, sans-serif").trim();
+    const narrowFont = get("--narrow") || bodyFont;
+    return { bg, bg2: surface, well, accent, text, dim, line, isLight, bodyFont, narrowFont };
+  }
+
+  function _scTimingStats(offsets) {
+    const list = Array.isArray(offsets) ? offsets : [];
+    const vals = [];
+    let early = 0, late = 0;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i];
+      if (!o || o.ms === null || !Number.isFinite(o.ms)) continue;
+      vals.push(o.ms);
+      if (o.ms < 0) early++;
+      else if (o.ms > 0) late++;
+    }
+    const n = vals.length;
+    if (!n) return { n: 0, mean: null, sd: null, early: 0, late: 0 };
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += vals[i];
+    const mean = sum / n;
+    let sq = 0;
+    for (let i = 0; i < n; i++) {
+      const d = vals[i] - mean;
+      sq += d * d;
+    }
+    return { n, mean, sd: Math.sqrt(sq / n), early, late };
+  }
+
+  function _scDrawArrowEmblem(ctx, cx, cy, size, accent, textCol) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    const s = size * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -s);
+    ctx.lineTo(s * 0.92, -s * 0.04);
+    ctx.lineTo(s * 0.38, -s * 0.04);
+    ctx.lineTo(s * 0.38, s * 0.92);
+    ctx.lineTo(-s * 0.38, s * 0.92);
+    ctx.lineTo(-s * 0.38, -s * 0.04);
+    ctx.lineTo(-s * 0.92, -s * 0.04);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, -s, 0, s);
+    grad.addColorStop(0, _scRgba(_scMix(accent, textCol, 0.45), 1));
+    grad.addColorStop(1, _scRgba(accent, 1));
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function _scDrawPill(ctx, x, y, h, label, fill, stroke, ink, dotCol, fontSpec) {
+    ctx.save();
+    ctx.font = fontSpec;
+    const padL = dotCol ? 22 : 12;
+    const padR = 12;
+    const tw = ctx.measureText(label).width;
+    const w = Math.ceil(tw + padL + padR);
+    _scRoundRect(ctx, x, y, w, h, h / 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+    }
+    if (dotCol) {
+      ctx.beginPath();
+      ctx.arc(x + 11, y + h / 2, 4, 0, Math.PI * 2);
+      ctx.fillStyle = dotCol;
+      ctx.fill();
+    }
+    ctx.fillStyle = ink;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + padL, y + h / 2 + 0.5);
+    ctx.restore();
+    return w;
+  }
+
+  function _scFileSlug(s, fallback, maxLen) {
+    const cleaned = String(s || "")
+      .replace(/\u2605{4}/g, "4Star")
+      .replace(/\u2605{3}/g, "3Star")
+      .replace(/\u2605{2}/g, "2Star")
+      .replace(/\u2605/g, "1Star")
+      .replace(/\+/g, "Plus")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, maxLen || 48)
+      .replace(/-+$/g, "");
+    return cleaned || fallback;
+  }
+
+  function _scFilename() {
+    const R = rulesCurrent();
+    const t = app.judge.tally || emptyTally(R);
+    const [grade] = rulesGrade(R, t, !!app.failed);
+    const title = (app.song && app.song.title) || "Score";
+    return `DayDayRevolution-${_scFileSlug(title, "Score", 44)}-${_scFileSlug(grade, "Result", 16)}.png`;
+  }
+
+  function renderScoreCardCanvas() {
+    const cv = document.createElement("canvas");
+    cv.width = SC_W;
+    cv.height = SC_H;
+    const ctx = cv.getContext("2d");
+    const T = _scTokens();
+
+    const R = rulesCurrent();
+    const t = app.judge.tally || emptyTally(R);
+    const head = app.judge.tally ? rulesScore(R, t) : { value: 0, text: "0.00%", pct: 0 };
+    const [grade, tableCol] = rulesGrade(R, t, !!app.failed);
+    const unr = app.judge.unranked || null;
+    const auto = !!(app.demoMode || app.judge.auto);
+    const fc = unr ? null : fcNow();
+    const ex = rulesEx(R, t);
+    const dens = app.chart ? chartDensity(app.chart) : { sps: 0, peak: 0 };
+    const stats = _scTimingStats(app.judge.offsets);
+    const meta = (app.chart && app.chart.meta) || { difficulty: "Chart", meter: "" };
+    const title = (app.song && app.song.title) || "DayDayRevolution";
+    const artist = (app.song && app.song.artist) || "";
+    const credit = (app.song && app.song.credit) || "";
+    const packName = (app.libEntry && app.libEntry.pack) || "";
+    const diffName = String(meta.difficulty || "Chart");
+    const meterTxt = meta.meter !== "" && meta.meter != null ? String(meta.meter) : "";
+    const diffLabel = (meterTxt ? `${diffName} ${meterTxt}` : diffName).toUpperCase();
+    const diffHex = SC_DIFF_COLORS[diffName.toLowerCase()] || _scRgba(T.accent, 1);
+    const diffRgb = _scResolveRgb(diffHex, [T.accent.r, T.accent.g, T.accent.b]);
+
+    // Resolve active grade color cleanly (handles CSS var(--gkN, ...) from gradeThemed)
+    let gradeRgb;
+    if (app.failed) {
+      gradeRgb = _scResolveRgb(tableCol, [255, 68, 68]);
+    } else {
+      const rGradeEl = $("rGrade");
+      const rResultsEl = $("results");
+      if (rGradeEl && rResultsEl && rResultsEl.classList.contains("on")) {
+        gradeRgb = _scResolveRgb(getComputedStyle(rGradeEl).color, [T.accent.r, T.accent.g, T.accent.b]);
+      } else {
+        const gt = String(gradeThemed(grade, tableCol) || tableCol);
+        const vm = gt.match(/^var\([^,]+,\s*(.+)\)$/);
+        gradeRgb = _scResolveRgb(vm ? vm[1].trim() : gt, [T.accent.r, T.accent.g, T.accent.b]);
+      }
+    }
+    gradeRgb = _scEnsureContrast(gradeRgb, T.bg2, 4.5);
+
+    const accentInk = _scEnsureContrast(T.accent, T.bg2, 4.5);
+    const dimInk = _scEnsureContrast(T.dim, T.bg2, 4.0);
+    const textInk = _scEnsureContrast(T.text, T.bg2, 7.0);
+    const borderStroke = _scRgba(T.accent, T.isLight ? 0.28 : 0.24);
+    const lineStroke = _scRgba(T.line, Math.max(0.18, Math.min(0.45, T.line.a * 1.4)));
+    const monoFont = `ui-monospace, "SF Mono", Consolas, monospace`;
+    const uiFont = T.bodyFont;
+    const dispFont = T.narrowFont;
+
+    // 1. Background canvas + atmospheric gradients + subtle geometric grid
+    const bgGrad = ctx.createLinearGradient(0, 0, SC_W, SC_H);
+    bgGrad.addColorStop(0, _scRgba(T.bg, 1));
+    bgGrad.addColorStop(1, _scRgba(_scMix(T.bg, T.bg2, 0.65), 1));
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, SC_W, SC_H);
+
+    // Soft radial ambient glows
+    const g1 = ctx.createRadialGradient(210, 210, 12, 210, 210, 420);
+    g1.addColorStop(0, _scRgba(T.accent, T.isLight ? 0.14 : 0.17));
+    g1.addColorStop(1, _scRgba(T.accent, 0));
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, SC_W, SC_H);
+
+    const g2 = ctx.createRadialGradient(1040, 520, 10, 1040, 520, 360);
+    g2.addColorStop(0, _scRgba(T.accent, T.isLight ? 0.09 : 0.11));
+    g2.addColorStop(1, _scRgba(T.accent, 0));
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, SC_W, SC_H);
+
+    // Subtle background dot grid
+    ctx.fillStyle = _scRgba(T.accent, T.isLight ? 0.08 : 0.06);
+    for (let gx = 32; gx < SC_W; gx += 36) {
+      for (let gy = 32; gy < SC_H; gy += 36) {
+        ctx.fillRect(gx, gy, 2, 2);
+      }
+    }
+
+    // Outer frame card border + top accent bar
+    ctx.save();
+    _scRoundRect(ctx, 12, 12, SC_W - 24, SC_H - 24, 18);
+    ctx.clip();
+    const topBar = ctx.createLinearGradient(12, 12, SC_W - 12, 12);
+    topBar.addColorStop(0, _scRgba(T.accent, 0.95));
+    topBar.addColorStop(0.5, _scRgba(_scMix(T.accent, T.text, 0.35), 0.95));
+    topBar.addColorStop(1, _scRgba(T.accent, 0.75));
+    ctx.fillStyle = topBar;
+    ctx.fillRect(12, 12, SC_W - 24, 5);
+    ctx.restore();
+
+    _scRoundRect(ctx, 12, 12, SC_W - 24, SC_H - 24, 18);
+    ctx.strokeStyle = borderStroke;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 2. Top Header Band (y = 32 .. 138)
+    const padX = 40;
+    const headMaxW = 810;
+
+    // Song Title (auto-fit between 34px and 24px)
+    let titleSize = 34;
+    ctx.font = `800 ${titleSize}px ${uiFont}`;
+    while (titleSize > 24 && ctx.measureText(title).width > headMaxW) {
+      titleSize -= 2;
+      ctx.font = `800 ${titleSize}px ${uiFont}`;
+    }
+    ctx.fillStyle = _scRgba(textInk, 1);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(_scEllipsis(ctx, title, headMaxW), padX, 32);
+
+    // Artist line
+    const artistLine = artist || (packName ? packName : "4-Key Rhythm Chart");
+    ctx.font = `600 16px ${uiFont}`;
+    ctx.fillStyle = _scRgba(dimInk, 1);
+    ctx.fillText(_scEllipsis(ctx, artistLine, headMaxW), padX, 74);
+
+    // Pills Row (Difficulty + Meter pill, Ruleset / Rate / Mods pill)
+    let px = padX;
+    const pillY = 104;
+    const pillH = 26;
+    const diffPillFill = _scRgba(diffRgb, T.isLight ? 0.16 : 0.20);
+    const diffPillStroke = _scRgba(diffRgb, 0.65);
+    const diffPillInk = _scEnsureContrast(diffRgb, T.bg, 4.5);
+    px += _scDrawPill(ctx, px, pillY, pillH, diffLabel, diffPillFill, diffPillStroke, _scRgba(diffPillInk, 1), _scRgba(diffRgb, 1), `800 12px ${uiFont}`) + 10;
+
+    const modParts = [R.name];
+    if (kbChart()) modParts.push(kbJ4() ? "KB J4 · Wife3" : (judgeLevel === 4 ? "KB" : `KB J${judgeLevel}`));
+    else if (judgeLevel !== 4) modParts.push(`J${judgeLevel}`);
+    if (audio.rate && Math.abs(audio.rate - 1) > 0.001) modParts.push(`${audio.rate.toFixed(2)}x`);
+    if (mods.turn && mods.turn !== "off") modParts.push(mods.turn.toUpperCase());
+    if (mods.scroll && mods.scroll !== "normal") modParts.push(scrollName(mods.scroll).toUpperCase());
+    if (mods.noFail) modParts.push("NO FAIL");
+    if (practice && practice.on) modParts.push(`PRAC M${practice.from}-${practice.to}`);
+    if (auto) modParts.push("AUTOPLAY");
+    if (unr) modParts.push("UNRANKED");
+    const modTxt = _scEllipsis(ctx, modParts.join(" · "), Math.max(120, (padX + headMaxW) - px - 24));
+    _scDrawPill(
+      ctx, px, pillY, pillH, modTxt,
+      _scRgba(T.bg2, 0.92), lineStroke, _scRgba(textInk, 0.92), null, `700 12px ${uiFont}`
+    );
+
+    // Right Header: DayDayRevolution Badge + Theme & Date
+    const badgeLabel = "DAYDAYREVOLUTION";
+    ctx.font = `800 14px ${dispFont}`;
+    const badgeTw = ctx.measureText(badgeLabel).width;
+    const badgeW = Math.ceil(badgeTw + 46);
+    const badgeH = 36;
+    const badgeX = SC_W - padX - badgeW;
+    const badgeY = 34;
+    _scRoundRect(ctx, badgeX, badgeY, badgeW, badgeH, 10);
+    ctx.fillStyle = _scRgba(T.bg2, 0.95);
+    ctx.fill();
+    ctx.strokeStyle = _scRgba(T.accent, 0.55);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    _scDrawArrowEmblem(ctx, badgeX + 19, badgeY + badgeH / 2, 18, T.accent, T.text);
+    ctx.fillStyle = _scRgba(textInk, 1);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(badgeLabel, badgeX + 34, badgeY + badgeH / 2 + 0.5);
+
+    const palId = typeof curPalette !== "undefined" ? curPalette : "";
+    const themeTitle = typeof themeLabel === "function" ? themeLabel(palId) : String(palId || "");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.font = `600 12px ${uiFont}`;
+    ctx.fillStyle = _scRgba(dimInk, 1);
+    ctx.fillText(`${themeTitle.toUpperCase()} THEME  ·  ${dateStr}`, SC_W - padX, 80);
+
+    const npsStr = dens.sps > 0 ? `AVG ${dens.sps.toFixed(1)} NPS  ·  PEAK ${dens.peak.toFixed(1)} NPS` : "";
+    if (npsStr) {
+      ctx.font = `700 12px ${monoFont}`;
+      ctx.fillStyle = _scRgba(accentInk, 0.9);
+      ctx.fillText(npsStr, SC_W - padX, 102);
+    }
+
+    // Header divider line
+    ctx.strokeStyle = lineStroke;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padX, 144);
+    ctx.lineTo(SC_W - padX, 144);
+    ctx.stroke();
+
+    // Helper for inner cards
+    const drawPanel = (x, y, w, h, accentTop) => {
+      _scRoundRect(ctx, x, y, w, h, 14);
+      ctx.fillStyle = _scRgba(T.bg2, T.isLight ? 0.95 : 0.90);
+      ctx.fill();
+      ctx.strokeStyle = lineStroke;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      if (accentTop) {
+        ctx.save();
+        _scRoundRect(ctx, x, y, w, h, 14);
+        ctx.clip();
+        ctx.fillStyle = _scRgba(T.accent, 0.85);
+        ctx.fillRect(x, y, w, 3);
+        ctx.restore();
+      }
+    };
+
+    // 3. LEFT COLUMN (x = 40 .. 564, w = 524)
+    const lx = 40, lw = 524;
+
+    // Panel A: Hero Grade & Score (y = 158 .. 318, h = 160)
+    const hy = 158, hh = 160;
+    drawPanel(lx, hy, lw, hh, true);
+
+    // Big Bold Grade (auto-fit inside x = 52..246)
+    const gradeCx = lx + 104, gradeCy = hy + hh / 2 + 2;
+    let gFont = grade.length <= 2 ? 104 : grade.length === 3 ? 84 : grade.length === 4 ? 68 : 56;
+    ctx.save();
+    ctx.font = `900 ${gFont}px ${dispFont}`;
+    while (gFont > 34 && ctx.measureText(grade).width > 180) {
+      gFont -= 4;
+      ctx.font = `900 ${gFont}px ${dispFont}`;
+    }
+    ctx.translate(gradeCx, gradeCy);
+    ctx.transform(1, 0, -0.11, 1, 0, 0);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (!T.isLight) {
+      ctx.shadowColor = _scRgba(gradeRgb, 0.55);
+      ctx.shadowBlur = 22;
+    }
+    ctx.fillStyle = _scRgba(gradeRgb, 1);
+    ctx.fillText(grade, 0, 0);
+    ctx.restore();
+
+    // Vertical divider inside Hero panel
+    ctx.strokeStyle = lineStroke;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lx + 212, hy + 20);
+    ctx.lineTo(lx + 212, hy + hh - 20);
+    ctx.stroke();
+
+    // Exact Score / Percentage + FC / EX badges
+    const sx = lx + 232;
+    const sMaxW = lw - 248;
+    const isMoney = R.score && R.score.kind === "money";
+    let pctSize = isMoney ? 38 : 46;
+    ctx.font = `800 ${pctSize}px ${monoFont}`;
+    while (pctSize > 26 && ctx.measureText(head.text).width > sMaxW) {
+      pctSize -= 2;
+      ctx.font = `800 ${pctSize}px ${monoFont}`;
+    }
+    ctx.fillStyle = _scRgba(textInk, 1);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(head.text, sx, hy + 22);
+
+    if (isMoney) {
+      ctx.font = `700 14px ${monoFont}`;
+      ctx.fillStyle = _scRgba(dimInk, 1);
+      ctx.fillText(`${head.pct.toFixed(2)}% EX ACCURACY`, sx, hy + 68);
+    }
+
+    // Badge pills (FC lamp / EX badge / status)
+    let bx = sx;
+    const by = isMoney ? hy + 92 : hy + 80;
+    const bh = 26;
+    if (fc) {
+      const fcJudge = rulesJudgment(R, fc.key);
+      const fcRgb = _scResolveRgb(fcJudge ? judgeColor(fcJudge) : "", [T.accent.r, T.accent.g, T.accent.b]);
+      const fcInk = _scPickInk(fcRgb);
+      const fcText = fc.tag.length <= 4 ? `${fc.tag} · FULL COMBO` : fc.text.toUpperCase();
+      bx += _scDrawPill(ctx, bx, by, bh, fcText, _scRgba(fcRgb, 1), null, _scRgba(fcInk, 1), null, `800 11px ${uiFont}`) + 8;
+    }
+    if (ex !== null) {
+      const exTxt = `EX ${ex.toFixed(2)}%`;
+      const exFill = T.isLight ? _scRgba(T.bg, 1) : "rgba(24, 34, 54, 0.95)";
+      const exInk = T.isLight ? _scRgba(accentInk, 1) : "#d8f4ff";
+      bx += _scDrawPill(ctx, bx, by, bh, exTxt, exFill, _scRgba(T.accent, 0.55), exInk, null, `800 11px ${monoFont}`) + 8;
+    }
+    if (app.failed && bx < lx + lw - 68) {
+      bx += _scDrawPill(ctx, bx, by, bh, "FAILED", "rgba(255,68,68,0.22)", "rgba(255,68,68,0.8)", "#ff7b7b", null, `800 11px ${uiFont}`) + 8;
+    } else if (auto && bx < lx + lw - 84) {
+      bx += _scDrawPill(ctx, bx, by, bh, "AUTOPLAY", _scRgba(T.bg, 0.7), _scRgba(T.accent, 0.5), _scRgba(textInk, 0.9), null, `800 11px ${uiFont}`) + 8;
+    } else if (unr && bx < lx + lw - 90) {
+      bx += _scDrawPill(ctx, bx, by, bh, "UNRANKED", _scRgba(T.bg, 0.7), _scRgba(T.accent, 0.5), _scRgba(textInk, 0.9), null, `800 11px ${uiFont}`) + 8;
+    }
+
+    // Bottom metric line inside Hero panel
+    ctx.font = `700 13px ${monoFont}`;
+    ctx.fillStyle = _scRgba(dimInk, 1);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    const comboTxt = `MAX COMBO ${app.judge.maxCombo || 0}`;
+    const totalTaps = Math.max(t.taps || 0, Object.values(t.counts || {}).reduce((a, b) => a + b, 0));
+    ctx.fillText(`${comboTxt}  ·  ${totalTaps} TAPS`, sx, hy + 124);
+
+    // Panel B: Judgment Breakdown (y = 332 .. 586, h = 254)
+    const jy = 332, jh = 254;
+    drawPanel(lx, jy, lw, jh, false);
+
+    ctx.font = `800 11px ${uiFont}`;
+    ctx.fillStyle = _scRgba(dimInk, 1);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("JUDGMENT BREAKDOWN", lx + 18, jy + 14);
+    ctx.textAlign = "right";
+    ctx.font = `700 11px ${monoFont}`;
+    const totalJudged = Object.values(t.counts || {}).reduce((a, b) => a + b, 0);
+    ctx.fillText(`${totalJudged} / ${totalTaps || totalJudged} JUDGED`, lx + lw - 18, jy + 14);
+
+    const jList = R.judgments;
+    const jStartY = jy + 38;
+    const jAvailH = 154;
+    const jStep = Math.floor(jAvailH / Math.max(1, jList.length));
+    const barX = lx + 158, barW = 276, barH = 9;
+    const denom = Math.max(1, totalJudged, totalTaps);
+
+    for (let i = 0; i < jList.length; i++) {
+      const j = jList[i];
+      const cnt = (t.counts && t.counts[j.key]) || 0;
+      const ry = jStartY + i * jStep;
+      const cy = ry + jStep / 2;
+      const jcRgb = _scEnsureContrast(_scResolveRgb(judgeColor(j), [T.accent.r, T.accent.g, T.accent.b]), T.bg2, 4.2);
+
+      // Left color pip
+      _scRoundRect(ctx, lx + 18, cy - 7, 4, 14, 2);
+      ctx.fillStyle = _scRgba(jcRgb, cnt ? 1 : 0.45);
+      ctx.fill();
+
+      // Judgment name
+      ctx.font = `700 14px ${uiFont}`;
+      ctx.fillStyle = _scRgba(jcRgb, cnt ? 1 : 0.65);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(judgeName(j).toUpperCase(), lx + 30, cy);
+
+      // Proportional bar track + fill
+      _scRoundRect(ctx, barX, cy - barH / 2, barW, barH, barH / 2);
+      ctx.fillStyle = _scRgba(T.well, 0.85);
+      ctx.fill();
+      if (cnt > 0) {
+        const fw = Math.max(6, Math.round((cnt / denom) * barW));
+        _scRoundRect(ctx, barX, cy - barH / 2, fw, barH, barH / 2);
+        ctx.fillStyle = _scRgba(jcRgb, 0.88);
+        ctx.fill();
+      }
+
+      // Count
+      ctx.font = `700 15px ${monoFont}`;
+      ctx.fillStyle = _scRgba(textInk, cnt ? 1 : 0.5);
+      ctx.textAlign = "right";
+      ctx.fillText(String(cnt), lx + lw - 18, cy);
+    }
+
+    // Bottom sub-stats inside Judgment Breakdown
+    const subDivY = jy + 198;
+    ctx.strokeStyle = lineStroke;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lx + 18, subDivY);
+    ctx.lineTo(lx + lw - 18, subDivY);
+    ctx.stroke();
+
+    const subCells = [
+      { k: `${holdName("held")} / ${holdName("letGo")}`.toUpperCase(), v: `${t.held || 0} / ${t.letGo || 0}` },
+      { k: "MAX COMBO", v: String(app.judge.maxCombo || 0) },
+      { k: "EARLY / LATE", v: `${stats.early} / ${stats.late}` },
+    ];
+    if (t.mines) subCells.push({ k: "MINES HIT", v: `${t.mineHit || 0} / ${t.mines}` });
+    const cellW = (lw - 36) / subCells.length;
+    for (let i = 0; i < subCells.length; i++) {
+      const cx = lx + 18 + i * cellW;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.font = `700 10px ${uiFont}`;
+      ctx.fillStyle = _scRgba(dimInk, 1);
+      ctx.fillText(subCells[i].k, cx, subDivY + 10);
+      ctx.font = `800 16px ${monoFont}`;
+      ctx.fillStyle = _scRgba(textInk, 1);
+      ctx.fillText(subCells[i].v, cx, subDivY + 25);
+    }
+
+    // 4. RIGHT COLUMN (x = 584 .. 1160, w = 576)
+    const rx = 584, rw = 576;
+
+    // Panel C: Timing Summary Strip (y = 158 .. 234, h = 76)
+    const ty = 158, th = 76;
+    drawPanel(rx, ty, rw, th, false);
+    const w1Ms = (effWindow(R, R.judgments[0]) + rulesWindowAdd(R)) * 1000;
+    const meanTxt = stats.mean === null ? "--" : `${stats.mean >= 0 ? "+" : ""}${stats.mean.toFixed(1)} ms`;
+    const sdTxt = stats.sd === null ? "--" : `${stats.sd.toFixed(1)} ms`;
+    const w1Txt = R.ex ? `\u00b1${Math.round(R.ex.w0Window * 1000)} / \u00b1${w1Ms.toFixed(1)} ms` : `\u00b1${w1Ms.toFixed(1)} ms`;
+    const timingCols = [
+      { k: "MEAN OFFSET", v: meanTxt, hi: true },
+      { k: "STD DEV (SD)", v: sdTxt, hi: false },
+      { k: "EARLY / LATE", v: `${stats.early} / ${stats.late}`, hi: false },
+      { k: R.ex ? "EX / W1 WIN" : "W1 WINDOW", v: w1Txt, hi: false },
+    ];
+    const tcW = rw / timingCols.length;
+    for (let i = 0; i < timingCols.length; i++) {
+      const colX = rx + i * tcW;
+      if (i > 0) {
+        ctx.strokeStyle = lineStroke;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(colX, ty + 14);
+        ctx.lineTo(colX, ty + th - 14);
+        ctx.stroke();
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.font = `800 10px ${uiFont}`;
+      ctx.fillStyle = _scRgba(dimInk, 1);
+      ctx.fillText(timingCols[i].k, colX + tcW / 2, ty + 14);
+      ctx.font = `800 18px ${monoFont}`;
+      ctx.fillStyle = _scRgba(timingCols[i].hi ? accentInk : textInk, 1);
+      ctx.fillText(timingCols[i].v, colX + tcW / 2, ty + 34);
+    }
+
+    // Panel D: Mini Timing Scatter Plot (y = 248 .. 446, h = 198)
+    const sy = 248, sh = 198;
+    drawPanel(rx, sy, rw, sh, false);
+    const maxMs = rulesMaxWindow(R) * 1000 || 180;
+    ctx.font = `800 11px ${uiFont}`;
+    ctx.fillStyle = _scRgba(dimInk, 1);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("TIMING SCATTER", rx + 18, sy + 14);
+    ctx.textAlign = "right";
+    ctx.font = `700 11px ${monoFont}`;
+    ctx.fillText(`LATE +${Math.round(maxMs)} ms  \u00b7  EARLY -${Math.round(maxMs)} ms`, rx + rw - 18, sy + 14);
+
+    const spX = rx + 18, spY = sy + 36, spW = rw - 36, spH = 146;
+    ctx.save();
+    _scRoundRect(ctx, spX, spY, spW, spH, 8);
+    ctx.fillStyle = _scRgba(T.well, 1);
+    ctx.fill();
+    ctx.clip();
+
+    const hitNotes = (app.chart && app.chart.hitNotes) || [];
+    const offs = Array.isArray(app.judge.offsets) ? app.judge.offsets : [];
+    const tStart = hitNotes.length ? hitNotes[0].time : (offs.length ? offs[0].t : 0);
+    const tLast = (app.chart && app.chart.lastTime) || (offs.length ? offs[offs.length - 1].t : tStart + 1);
+    const tEnd = Math.max(tLast, tStart + 1);
+    const xOf = tt => spX + 38 + Math.max(0, Math.min(1, (tt - tStart) / (tEnd - tStart))) * (spW - 48);
+    const yOf = ms => spY + spH / 2 - Math.max(-maxMs, Math.min(maxMs, ms)) / maxMs * (spH / 2 - 8);
+
+    // Translucent window bands (outer -> inner)
+    const wins = R.judgments.filter(j => j.window !== null).slice().reverse();
+    for (const j of wins) {
+      const wm = (effWindow(R, j) + rulesWindowAdd(R)) * 1000;
+      const jc = _scResolveRgb(judgeColor(j), [T.accent.r, T.accent.g, T.accent.b]);
+      ctx.fillStyle = _scRgba(jc, T.isLight ? 0.14 : 0.11);
+      ctx.fillRect(spX, yOf(wm), spW, yOf(-wm) - yOf(wm));
+    }
+
+    // Center 0 ms line + optional EX ±15 ms dashed lines
+    ctx.strokeStyle = _scRgba(textInk, 0.35);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(spX, Math.round(spY + spH / 2) + 0.5);
+    ctx.lineTo(spX + spW, Math.round(spY + spH / 2) + 0.5);
+    ctx.stroke();
+
+    if (R.ex) {
+      ctx.strokeStyle = _scRgba(accentInk, 0.45);
+      ctx.setLineDash([4, 4]);
+      for (const sgn of [-1, 1]) {
+        const y = Math.round(yOf(sgn * R.ex.w0Window * 1000)) + 0.5;
+        ctx.beginPath(); ctx.moveTo(spX, y); ctx.lineTo(spX + spW, y); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    // Offset dots + miss ticks
+    if (offs.length) {
+      for (let i = 0; i < offs.length; i++) {
+        const o = offs[i];
+        const j = rulesJudgment(R, o.key) || R.judgments[R.judgments.length - 1];
+        const jc = _scEnsureContrast(_scResolveRgb(judgeColor(j), [T.accent.r, T.accent.g, T.accent.b]), T.well, 3.2);
+        ctx.fillStyle = _scRgba(jc, 0.95);
+        if (o.ms === null) {
+          ctx.fillRect(xOf(o.t) - 1.2, spY + spH - 12, 2.4, 12);
+        } else {
+          ctx.beginPath();
+          ctx.arc(xOf(o.t), yOf(o.ms), 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      ctx.font = `600 12px ${uiFont}`;
+      ctx.fillStyle = _scRgba(dimInk, 0.7);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("No tap timing samples recorded", spX + spW / 2, spY + spH / 2);
+    }
+
+    if (app.failed && Array.isArray(app.lifeLog)) {
+      const f = app.lifeLog.find(p => p && p[1] <= 0);
+      if (f) {
+        ctx.strokeStyle = "#ff4444";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(xOf(f[0]), spY);
+        ctx.lineTo(xOf(f[0]), spY + spH);
+        ctx.stroke();
+      }
+    }
+
+    // Micro axis labels inside scatter well
+    ctx.font = `700 10px ${monoFont}`;
+    ctx.fillStyle = _scRgba(dimInk, 0.85);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(`+${Math.round(maxMs)}`, spX + 6, spY + 4);
+    ctx.textBaseline = "middle";
+    ctx.fillText("0", spX + 6, spY + spH / 2);
+    ctx.textBaseline = "bottom";
+    ctx.fillText(`-${Math.round(maxMs)}`, spX + 6, spY + spH - 4);
+    ctx.restore();
+
+    _scRoundRect(ctx, spX, spY, spW, spH, 8);
+    ctx.strokeStyle = lineStroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Panel E: Mini Life Curve (y = 460 .. 586, h = 126)
+    const ly = 460, lh = 126;
+    drawPanel(rx, ly, rw, lh, false);
+    const finalLifePct = Math.round(Math.max(0, Math.min(1, Number.isFinite(app.life) ? app.life : 0.5)) * 100);
+    const lifeCol = app.failed ? { r: 255, g: 84, b: 112, a: 1 } : accentInk;
+
+    ctx.font = `800 11px ${uiFont}`;
+    ctx.fillStyle = _scRgba(dimInk, 1);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("LIFE CURVE", rx + 18, ly + 14);
+    ctx.textAlign = "right";
+    ctx.font = `800 11px ${monoFont}`;
+    ctx.fillStyle = _scRgba(lifeCol, 1);
+    ctx.fillText(`${finalLifePct}%  \u00b7  ${app.failed ? "FAILED" : "CLEARED"}`, rx + rw - 18, ly + 14);
+
+    const lpX = rx + 18, lpY = ly + 36, lpW = rw - 36, lpH = 74;
+    ctx.save();
+    _scRoundRect(ctx, lpX, lpY, lpW, lpH, 8);
+    ctx.fillStyle = _scRgba(T.well, 1);
+    ctx.fill();
+    ctx.clip();
+
+    // 50% line & danger threshold line
+    ctx.strokeStyle = _scRgba(textInk, 0.15);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lpX, lpY + lpH * 0.5);
+    ctx.lineTo(lpX + lpW, lpY + lpH * 0.5);
+    ctx.stroke();
+
+    const dz = (R.life && R.life.danger) || 0.25;
+    const dzY = Math.round(lpY + (1 - dz) * (lpH - 6) + 3) + 0.5;
+    ctx.strokeStyle = "rgba(255, 84, 112, 0.42)";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(lpX, dzY);
+    ctx.lineTo(lpX + lpW, dzY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const rawLog = Array.isArray(app.lifeLog) && app.lifeLog.length
+      ? app.lifeLog.filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+      : [[0, 0.5], [1, finalLifePct / 100]];
+    const sortedLog = rawLog.length ? rawLog.slice().sort((a, b) => a[0] - b[0]) : [[0, 0.5], [1, finalLifePct / 100]];
+    const log = sortedLog.length === 1 ? [sortedLog[0], [sortedLog[0][0] + 1, sortedLog[0][1]]] : sortedLog;
+    const lt0 = log[0][0], lt1 = Math.max(log[log.length - 1][0], lt0 + 1);
+    const lxOf = tt => lpX + ((tt - lt0) / (lt1 - lt0)) * lpW;
+    const lyOf = lv => lpY + lpH - 3 - Math.max(0, Math.min(1, lv)) * (lpH - 6);
+
+    ctx.beginPath();
+    for (let i = 0; i < log.length; i++) {
+      const pxL = lxOf(log[i][0]), pyL = lyOf(log[i][1]);
+      if (i === 0) ctx.moveTo(pxL, pyL);
+      else ctx.lineTo(pxL, pyL);
+    }
+    ctx.lineTo(lpX + lpW, lpY + lpH);
+    ctx.lineTo(lpX, lpY + lpH);
+    ctx.closePath();
+    const lFill = ctx.createLinearGradient(0, lpY, 0, lpY + lpH);
+    lFill.addColorStop(0, _scRgba(lifeCol, 0.34));
+    lFill.addColorStop(1, _scRgba(lifeCol, 0.03));
+    ctx.fillStyle = lFill;
+    ctx.fill();
+
+    ctx.beginPath();
+    for (let i = 0; i < log.length; i++) {
+      const pxL = lxOf(log[i][0]), pyL = lyOf(log[i][1]);
+      if (i === 0) ctx.moveTo(pxL, pyL);
+      else ctx.lineTo(pxL, pyL);
+    }
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = _scRgba(lifeCol, 1);
+    if (!T.isLight) {
+      ctx.shadowColor = _scRgba(lifeCol, 0.65);
+      ctx.shadowBlur = 8;
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    _scRoundRect(ctx, lpX, lpY, lpW, lpH, 8);
+    ctx.strokeStyle = lineStroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 5. Footer Strip
+    ctx.font = `600 11px ${uiFont}`;
+    ctx.fillStyle = _scRgba(dimInk, 0.88);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    const footBits = [];
+    if (credit) footBits.push(`Chart: ${credit}`);
+    if (packName) footBits.push(`Pack: ${packName}`);
+    const offMs = Math.round((songOffset() || 0) * 1000);
+    if (offMs) footBits.push(`Song offset: ${offMs >= 0 ? "+" : ""}${offMs} ms`);
+    if (!footBits.length) footBits.push("DayDayRevolution · 4-Key Rhythm Game Player");
+    ctx.fillText(_scEllipsis(ctx, footBits.join("  ·  "), 780), padX, 603);
+
+    ctx.textAlign = "right";
+    ctx.font = `700 11px ${monoFont}`;
+    ctx.fillStyle = _scRgba(accentInk, 0.85);
+    ctx.fillText("DAYDAYREVOLUTION", SC_W - padX, 603);
+
+    return cv;
+  }
+
+  function _scToPngBlob(canvas) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error("PNG encoding failed"));
+      }, "image/png");
+    });
+  }
+
+  function _scDownloadBlob(blob, filename) {
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  function _scMakeIcon(kind) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("width", "14");
+    svg.setAttribute("height", "14");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.7");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    if (kind === "copy") {
+      const r = document.createElementNS(NS, "rect");
+      r.setAttribute("x", "5.5"); r.setAttribute("y", "5.5");
+      r.setAttribute("width", "8"); r.setAttribute("height", "8");
+      r.setAttribute("rx", "1.5");
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", "M3.5 10.5H3a1.5 1.5 0 0 1-1.5-1.5V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5");
+      svg.append(r, p);
+    } else {
+      const p1 = document.createElementNS(NS, "path");
+      p1.setAttribute("d", "M8 2.2v7.8M5 7.4L8 10.4l3-3");
+      const p2 = document.createElementNS(NS, "path");
+      p2.setAttribute("d", "M2.5 12.2v1.1a.9.9 0 0 0 .9.9h9.2a.9.9 0 0 0 .9-.9v-1.1");
+      svg.append(p1, p2);
+    }
+    return svg;
+  }
+
+  function _scEnsureCss() {
+    if (document.getElementById("scoreCardCss")) return;
+    const st = document.createElement("style");
+    st.id = "scoreCardCss";
+    st.textContent =
+      "#rCopyCard, #rSaveCard { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; " +
+      "color: var(--text); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--line-2); }\n" +
+      "#rCopyCard:hover, #rSaveCard:hover { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }\n" +
+      "#rCopyCard.scDone, #rSaveCard.scDone { background: var(--accent); color: var(--bg); box-shadow: inset 0 0 0 1px var(--accent); }\n" +
+      "#rCopyCard svg, #rSaveCard svg { width: 13px; height: 13px; flex-shrink: 0; }\n";
+    document.head.appendChild(st);
+  }
+
+  function _scSetBtnLabel(btn, text) {
+    const sp = btn && btn.querySelector(".scLbl");
+    if (sp) sp.textContent = text;
+  }
+
+  function _scFlashBtn(btn, doneText, origText) {
+    if (!btn) return;
+    clearTimeout(btn._scTimer);
+    _scSetBtnLabel(btn, doneText);
+    btn.classList.add("scDone");
+    btn._scTimer = setTimeout(() => {
+      _scSetBtnLabel(btn, origText);
+      btn.classList.remove("scDone");
+    }, 2200);
+  }
+
+  function _scEnsureButtons() {
+    const btns = document.querySelector("#results .rBtns");
+    if (!btns) return;
+    _scEnsureCss();
+
+    let copyBtn = $("rCopyCard");
+    if (!copyBtn) {
+      copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.id = "rCopyCard";
+      copyBtn.title = "Copy 1200x630 Discord Score Card PNG to clipboard (downloads if clipboard image copy is unavailable)";
+      const lbl = document.createElement("span");
+      lbl.className = "scLbl";
+      lbl.textContent = "Copy Score Card";
+      copyBtn.append(_scMakeIcon("copy"), lbl);
+      copyBtn.addEventListener("click", async () => {
+        try {
+          const cv = renderScoreCardCanvas();
+          const blob = await _scToPngBlob(cv);
+          if (typeof ClipboardItem === "function" && navigator.clipboard && typeof navigator.clipboard.write === "function") {
+            try {
+              await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+              _scFlashBtn(copyBtn, "Copied PNG!", "Copy Score Card");
+              return;
+            } catch (e) {}
+          }
+          _scDownloadBlob(blob, _scFilename());
+          _scFlashBtn(copyBtn, "Saved PNG!", "Copy Score Card");
+        } catch (e) {
+          _scFlashBtn(copyBtn, "Export failed", "Copy Score Card");
+        }
+      });
+    } else {
+      clearTimeout(copyBtn._scTimer);
+      copyBtn.classList.remove("scDone");
+      _scSetBtnLabel(copyBtn, "Copy Score Card");
+    }
+
+    let saveBtn = $("rSaveCard");
+    if (!saveBtn) {
+      saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.id = "rSaveCard";
+      saveBtn.title = "Download 1200x630 Score Card PNG";
+      const lbl = document.createElement("span");
+      lbl.className = "scLbl";
+      lbl.textContent = "Save PNG";
+      saveBtn.append(_scMakeIcon("save"), lbl);
+      saveBtn.addEventListener("click", async () => {
+        try {
+          const cv = renderScoreCardCanvas();
+          const blob = await _scToPngBlob(cv);
+          _scDownloadBlob(blob, _scFilename());
+          _scFlashBtn(saveBtn, "Saved!", "Save PNG");
+        } catch (e) {
+          _scFlashBtn(saveBtn, "Failed", "Save PNG");
+        }
+      });
+    } else {
+      clearTimeout(saveBtn._scTimer);
+      saveBtn.classList.remove("scDone");
+      _scSetBtnLabel(saveBtn, "Save PNG");
+    }
+
+    const closeBtn = $("rClose");
+    if (copyBtn.parentElement !== btns) {
+      if (closeBtn && closeBtn.parentElement === btns) btns.insertBefore(copyBtn, closeBtn);
+      else btns.appendChild(copyBtn);
+    }
+    if (saveBtn.parentElement !== btns) {
+      if (closeBtn && closeBtn.parentElement === btns) btns.insertBefore(saveBtn, closeBtn);
+      else btns.appendChild(saveBtn);
+    }
+  }
+
+  window.renderScoreCardCanvas = renderScoreCardCanvas;
+  if (typeof onShowResults === "function") onShowResults(_scEnsureButtons);
+})();
 
 /* ---- chart generation (POST /api/generate-upload, only with the server) ---- */
 // Submits an uploaded audio file to serve.py, which runs
@@ -52800,6 +55001,7 @@ function mobCloseMenus() {
 }
 addEventListener("pointerdown", e => {
   if (e.pointerType === "mouse") return;
+  if (typeof touchPlayOwnsPoint === "function" && touchPlayOwnsPoint(e)) return;
   mob.tapId = e.pointerId; mob.x = e.clientX; mob.y = e.clientY; mob.t = performance.now();
   mob.moved = 0; mob.wasHidden = uiHiddenState; mob.verdict = null;
 }, { capture: true, passive: true });
@@ -52966,6 +55168,422 @@ if ($("fsExitBtn")) $("fsExitBtn").addEventListener("click", e => { e.stopPropag
 document.addEventListener("fullscreenchange", fsSync);
 document.addEventListener("webkitfullscreenchange", fsSync);
 window.mobFullscreen = { active: fsActive, toggle: mobFullscreenToggle, sync: fsSync };
+
+/* ---- multi-touch 4-lane play (phones & tablets) ----
+ * Transparent 4-column touch overlay (#touchLanes) behind topbar/HUD/modals
+ * (z-index: 3, pointer-events: none unless active play is running) so mobile
+ * players can tap chords, jumps, holds and rolls with sub-frame e.timeStamp
+ * judging while UI buttons and modals remain 100% unobstructed. */
+const TOUCH_PLAY_KEY = "stepgen.touchPlay";
+const tp = {
+  mode: "auto",                  // "auto" | "on" | "off"
+  el: null,
+  lanes: [],
+  touches: new Map(),            // Touch.identifier -> col (0..3)
+  colCounts: [0, 0, 0, 0],
+  active: false,
+  layoutKey: "",
+  lastChart: null,
+};
+
+function touchReadMode() {
+  try {
+    const v = localStorage.getItem(TOUCH_PLAY_KEY);
+    if (v === "auto" || v === "on" || v === "off") return v;
+  } catch (e) {}
+  return "auto";
+}
+function touchPlayMode() { return tp.mode; }
+function touchViewportAuto() {
+  if (typeof uiTouchMq === "object" && uiTouchMq && uiTouchMq.matches) return true;
+  if (window.matchMedia && window.matchMedia("(any-pointer: coarse)").matches) return true;
+  return (navigator.maxTouchPoints || 0) > 0;
+}
+function touchPlayEnabled() {
+  if (tp.mode === "on") return true;
+  if (tp.mode === "off") return false;
+  return touchViewportAuto();
+}
+function touchPlaySetMode(mode) {
+  const next = (mode === "on" || mode === "off" || mode === "auto") ? mode : "auto";
+  tp.mode = next;
+  try { localStorage.setItem(TOUCH_PLAY_KEY, next); } catch (e) {}
+  const sel = $("modTouchPlay");
+  if (sel && sel.value !== next) sel.value = next;
+  if (!touchPlayEnabled()) touchClearAll();
+  touchSync();
+  return next;
+}
+function touchOverlayBlocking() {
+  if (mobMenuOpen()) return true;
+  const B = document.body.classList;
+  if (B.contains("drawerOpen") || B.contains("libOpen") || B.contains("pickerOpen")) return true;
+  const res = $("results");
+  if (res && res.classList.contains("on")) return true;
+  const warn = $("photoWarn");
+  if (warn && !warn.hidden) return true;
+  const pg = $("pauseGlass");
+  if (pg && !pg.hidden) return true;
+  const em = $("emptyMsg"), qc = $("qsCard");
+  if (em && em.style.display !== "none" && !em.hidden && qc && qc.offsetParent !== null) return true;
+  const arc = $("arcScreen");
+  if (arc && !arc.hidden) return true;
+  const kp = $("keysPanel");
+  if (kp && !kp.hidden) return true;
+  const sw = $("swSlicer");
+  if (sw && !sw.hidden) return true;
+  const rm = $("remoteCard");
+  if (rm && !rm.hidden) return true;
+  const nx = $("nxPanel");
+  if (nx && !nx.hidden) return true;
+  if (typeof charSelectIsOpen === "function" && charSelectIsOpen()) return true;
+  if (typeof cal !== "undefined" && cal && cal.on) return true;
+  return false;
+}
+function touchCanPlay() {
+  if (!touchPlayEnabled()) return false;
+  if (typeof app !== "object" || !app || !app.playMode || !app.chart || app.demoMode || app.editMode) return false;
+  if (typeof audio !== "object" || !audio || !audio.playing) return false;
+  return !touchOverlayBlocking();
+}
+function touchTopGuardY() {
+  return Math.min(48, Math.floor((window.innerHeight || 0) * 0.08));
+}
+function touchShouldCaptureY(y) {
+  if (tp.touches.size > 0) return true;
+  return y >= touchTopGuardY();
+}
+function touchPlayOwnsPoint(e) {
+  if (!tp.el || !touchCanPlay()) return false;
+  const tgt = e.target;
+  if (tgt !== tp.el && !(tgt && tgt.closest && tgt.closest("#touchLanes"))) return false;
+  return touchShouldCaptureY(e.clientY);
+}
+function touchBounds() {
+  const vw = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
+  const L = typeof app === "object" && app ? app.layout : null;
+  const nonColumn = L && typeof L.lay === "string" && /^(?:radial|spiral)/.test(L.lay);
+  if (L && !nonColumn && isFinite(L.x0) && isFinite(L.laneW) && L.laneW > 0) {
+    const sx = typeof SX === "number" && isFinite(SX) ? SX : 0;
+    const left = sx + L.x0 - L.laneW * 0.5;
+    const laneW = L.laneW;
+    if (left + laneW * 4 > 0 && left < vw) {
+      return { left, laneW, b1: left + laneW, b2: left + laneW * 2, b3: left + laneW * 3, aligned: true };
+    }
+  }
+  const laneW = vw / 4;
+  return { left: 0, laneW, b1: laneW, b2: laneW * 2, b3: laneW * 3, aligned: false };
+}
+function touchColFromX(x, prevCol) {
+  const B = touchBounds();
+  if (prevCol >= 0 && prevCol <= 3) {
+    const h = Math.min(8, B.laneW * 0.1);
+    const lo = prevCol === 0 ? -Infinity : (B.left + prevCol * B.laneW - h);
+    const hi = prevCol === 3 ? Infinity : (B.left + (prevCol + 1) * B.laneW + h);
+    if (x >= lo && x < hi) return prevCol;
+  }
+  if (x < B.b1) return 0;
+  if (x < B.b2) return 1;
+  if (x < B.b3) return 2;
+  return 3;
+}
+function touchSyncLayout() {
+  if (!tp.lanes.length) return;
+  const B = touchBounds();
+  const l0 = Math.round(B.left), w = Math.ceil(B.laneW);
+  const key = l0 + "|" + w;
+  if (key === tp.layoutKey) return;
+  tp.layoutKey = key;
+  for (let c = 0; c < 4; c++) {
+    const lane = tp.lanes[c];
+    lane.style.left = Math.round(B.left + c * B.laneW) + "px";
+    lane.style.width = w + "px";
+  }
+}
+function touchPressCol(col, ts) {
+  if (col < 0 || col > 3) return;
+  tp.colCounts[col]++;
+  if (tp.colCounts[col] === 1) {
+    if (tp.lanes[col]) tp.lanes[col].classList.add("is-down");
+    if (typeof app === "object" && app && app.keysDown && !app.keysDown[col]) {
+      app.keysDown[col] = true;
+      if (typeof hitColumn === "function") hitColumn(col, ts);
+    }
+    if (typeof uiTouchMq === "object" && uiTouchMq && uiTouchMq.matches
+        && typeof audio === "object" && audio && audio.playing && !uiHiddenState) {
+      setUiHidden(true);
+    }
+  }
+}
+function touchReleaseCol(col, ts) {
+  if (col < 0 || col > 3) return;
+  if (tp.colCounts[col] > 0) tp.colCounts[col]--;
+  if (tp.colCounts[col] === 0) {
+    if (tp.lanes[col]) tp.lanes[col].classList.remove("is-down");
+    if (typeof releaseColumn === "function") releaseColumn(col, ts);
+    else if (typeof app === "object" && app && app.keysDown) app.keysDown[col] = false;
+  }
+}
+function touchClearAll(ts) {
+  const hadTouches = tp.touches.size > 0;
+  tp.touches.clear();
+  for (let c = 0; c < 4; c++) {
+    if (tp.colCounts[c] > 0) {
+      tp.colCounts[c] = 0;
+      if (tp.lanes[c]) tp.lanes[c].classList.remove("is-down");
+      if (typeof releaseColumn === "function") releaseColumn(c, ts);
+      else if (typeof app === "object" && app && app.keysDown) app.keysDown[c] = false;
+    } else if (tp.lanes[c] && tp.lanes[c].classList.contains("is-down")) {
+      tp.lanes[c].classList.remove("is-down");
+    }
+  }
+  return hadTouches;
+}
+function touchReconcile(e) {
+  if (!tp.touches.size) return;
+  const live = new Set();
+  const list = e && e.touches;
+  if (list) for (let i = 0; i < list.length; i++) live.add(list[i].identifier);
+  for (const [id, col] of [...tp.touches.entries()]) {
+    if (!live.has(id)) {
+      tp.touches.delete(id);
+      touchReleaseCol(col, e ? e.timeStamp : undefined);
+    }
+  }
+}
+function touchSync() {
+  if (!tp.el) return;
+  const curChart = typeof app === "object" && app ? app.chart : null;
+  if (curChart !== tp.lastChart) {
+    tp.lastChart = curChart;
+    touchClearAll();
+  }
+  const can = touchCanPlay();
+  if (tp.active !== can) {
+    tp.active = can;
+    tp.el.classList.toggle("is-active", can);
+    if (!can) touchClearAll();
+  }
+  const rf = !!(typeof mods === "object" && mods && mods.reduceFlash);
+  tp.el.classList.toggle("is-noflash", rf);
+  if (can) touchSyncLayout();
+}
+function touchOnStart(e) {
+  if (!touchCanPlay()) { touchSync(); return; }
+  const ct = e.changedTouches;
+  if (!ct || !ct.length) return;
+  touchSyncLayout();
+  let handled = false;
+  for (let i = 0; i < ct.length; i++) {
+    const t = ct[i];
+    if (!touchShouldCaptureY(t.clientY)) continue;
+    handled = true;
+    const col = touchColFromX(t.clientX);
+    const prev = tp.touches.get(t.identifier);
+    if (prev !== undefined) {
+      if (prev === col) continue;
+      touchReleaseCol(prev, e.timeStamp);
+    }
+    tp.touches.set(t.identifier, col);
+    touchPressCol(col, e.timeStamp);
+  }
+  if (handled) {
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+  }
+}
+function touchOnMove(e) {
+  if (!tp.touches.size) return;
+  if (!touchCanPlay()) { touchClearAll(e.timeStamp); touchSync(); return; }
+  const ct = e.changedTouches;
+  if (!ct || !ct.length) return;
+  let handled = false;
+  for (let i = 0; i < ct.length; i++) {
+    const t = ct[i];
+    const prev = tp.touches.get(t.identifier);
+    if (prev === undefined) continue;
+    handled = true;
+    const next = touchColFromX(t.clientX, prev);
+    if (next !== prev) {
+      tp.touches.set(t.identifier, next);
+      touchReleaseCol(prev, e.timeStamp);
+      touchPressCol(next, e.timeStamp);
+    }
+  }
+  if (handled) {
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+  }
+}
+function touchOnEnd(e) {
+  const ct = e.changedTouches;
+  let handled = false;
+  if (ct && ct.length) {
+    for (let i = 0; i < ct.length; i++) {
+      const t = ct[i];
+      const prev = tp.touches.get(t.identifier);
+      if (prev === undefined) continue;
+      handled = true;
+      tp.touches.delete(t.identifier);
+      touchReleaseCol(prev, e.timeStamp);
+    }
+  }
+  touchReconcile(e);
+  if (handled) {
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+  }
+}
+function touchMountStyle() {
+  if (document.getElementById("touchPlayCss")) return;
+  const st = document.createElement("style");
+  st.id = "touchPlayCss";
+  st.textContent = [
+    "#touchLanes {",
+    "  position: fixed; inset: 0; z-index: 3; pointer-events: none;",
+    "  touch-action: none; user-select: none; -webkit-user-select: none;",
+    "  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;",
+    "  contain: layout style paint;",
+    "}",
+    "#touchLanes.is-active { pointer-events: auto; }",
+    "#touchLanes .tlLane {",
+    "  position: absolute; top: 0; bottom: 0; pointer-events: none; opacity: 0;",
+    "  background: linear-gradient(to top,",
+    "    color-mix(in srgb, var(--accent, #5eead4) 32%, transparent) 0%,",
+    "    color-mix(in srgb, var(--accent, #5eead4) 14%, transparent) 34%,",
+    "    color-mix(in srgb, var(--accent, #5eead4) 4%, transparent) 64%,",
+    "    transparent 88%);",
+    "  box-shadow:",
+    "    inset 0 -4px 0 0 var(--accent, #5eead4),",
+    "    inset 0 -22px 28px -12px color-mix(in srgb, var(--accent, #5eead4) 60%, transparent),",
+    "    inset 1px 0 0 color-mix(in srgb, var(--accent, #5eead4) 22%, transparent),",
+    "    inset -1px 0 0 color-mix(in srgb, var(--accent, #5eead4) 22%, transparent);",
+    "  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 42%, rgba(0,0,0,0.35) 68%, transparent 88%);",
+    "  mask-image: linear-gradient(to top, #000 0%, #000 42%, rgba(0,0,0,0.35) 68%, transparent 88%);",
+    "  transition: opacity 90ms ease-out; will-change: opacity;",
+    "}",
+    "#touchLanes .tlLane.is-down { opacity: 1; transition: none; }",
+    "html.reduceFlash #touchLanes .tlLane,",
+    "#touchLanes.is-noflash .tlLane { opacity: 0 !important; transition: none !important; }",
+  ].join("\n");
+  document.head.appendChild(st);
+}
+function touchMountOverlay() {
+  let root = document.getElementById("touchLanes");
+  if (!root) {
+    root = document.createElement("div");
+    root.id = "touchLanes";
+    root.setAttribute("aria-hidden", "true");
+    for (let c = 0; c < 4; c++) {
+      const lane = document.createElement("div");
+      lane.className = "tlLane";
+      lane.dataset.col = String(c);
+      root.appendChild(lane);
+    }
+    document.body.appendChild(root);
+  }
+  tp.el = root;
+  tp.lanes = [...root.querySelectorAll(".tlLane")];
+  root.addEventListener("touchstart", touchOnStart, { passive: false });
+  root.addEventListener("touchmove", touchOnMove, { passive: false });
+  root.addEventListener("touchend", touchOnEnd, { passive: false });
+  root.addEventListener("touchcancel", touchOnEnd, { passive: false });
+  root.addEventListener("contextmenu", e => { if (tp.active) e.preventDefault(); });
+}
+function touchMountSetupRow() {
+  if ($("modTouchPlay")) return;
+  const panel = $("modsPanel");
+  if (!panel) return;
+  const anchor = $("advGameMods");
+  const host = (anchor && anchor.parentElement) || panel.querySelector(".sSec") || panel;
+  const row = document.createElement("div");
+  row.className = "mpRow";
+  row.id = "touchPlayRow";
+  const lbl = document.createElement("span");
+  lbl.textContent = "Touch lanes";
+  const sel = document.createElement("select");
+  sel.id = "modTouchPlay";
+  sel.className = "mini";
+  sel.setAttribute("aria-label", "Touch lanes");
+  sel.title = "On-screen 4-lane multi-touch input during gameplay: Auto enables on touch screens, On forces it everywhere, Off disables it (for external keyboards or dance pads)";
+  for (const [val, text] of [["auto", "Auto"], ["on", "On"], ["off", "Off"]]) {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = text;
+    sel.appendChild(opt);
+  }
+  sel.value = tp.mode;
+  sel.addEventListener("change", () => touchPlaySetMode(sel.value));
+  const help = document.createElement("span");
+  help.className = "sHelp";
+  help.textContent = "Tap the 4 lanes directly on phones and tablets (chords, holds and rolls). Turn Off when playing with an external keyboard or dance pad.";
+  row.append(lbl, sel, help);
+  if (anchor && anchor.parentElement === host) host.insertBefore(row, anchor);
+  else host.appendChild(row);
+}
+(function touchPlayBoot() {
+  tp.mode = touchReadMode();
+  touchMountStyle();
+  touchMountOverlay();
+  touchMountSetupRow();
+  if (!$("modTouchPlay")) document.addEventListener("DOMContentLoaded", touchMountSetupRow, { once: true });
+
+  if (typeof audio === "object" && audio) {
+    if (typeof audio.play === "function") {
+      const origPlay = audio.play;
+      audio.play = function () {
+        const r = origPlay.apply(this, arguments);
+        touchSync();
+        return r;
+      };
+    }
+    if (typeof audio.pause === "function") {
+      const origPause = audio.pause;
+      audio.pause = function () {
+        const r = origPause.apply(this, arguments);
+        touchClearAll();
+        touchSync();
+        return r;
+      };
+    }
+  }
+  if (typeof onShowResults === "function") {
+    onShowResults({ before: () => { touchClearAll(); touchSync(); } });
+  }
+  if ($("playMode")) $("playMode").addEventListener("change", () => { touchClearAll(); touchSync(); });
+  if ($("modReduceFlash")) $("modReduceFlash").addEventListener("change", touchSync);
+  window.addEventListener("blur", () => { touchClearAll(); touchSync(); });
+  window.addEventListener("pagehide", () => { touchClearAll(); touchSync(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || document.visibilityState === "hidden") touchClearAll();
+    touchSync();
+  });
+  window.addEventListener("resize", () => { tp.layoutKey = ""; touchSync(); });
+  if (typeof uiTouchMq === "object" && uiTouchMq && uiTouchMq.addEventListener) {
+    uiTouchMq.addEventListener("change", touchSync);
+  }
+  if (typeof MutationObserver === "function") {
+    const mo = new MutationObserver(touchSync);
+    mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    for (const [id, attr] of [["results", "class"], ["photoWarn", "hidden"], ["pauseGlass", "hidden"], ["emptyMsg", "style"], ["playBtn", "data-state"]]) {
+      const n = $(id);
+      if (n) mo.observe(n, { attributes: true, attributeFilter: [attr] });
+    }
+  }
+  setInterval(touchSync, 100);
+  touchSync();
+})();
+window.touchPlay = {
+  getMode: touchPlayMode,
+  setMode: touchPlaySetMode,
+  enabled: touchPlayEnabled,
+  active: touchCanPlay,
+  sync: touchSync,
+  clear: touchClearAll,
+  colFromX: touchColFromX,
+  colCounts: () => tp.colCounts.slice(),
+  activeTouchCount: () => tp.touches.size,
+};
 /* ---- remote: an iPad / phone as a control surface (D 2026-10-29 via @janitor: "use an iPad as a control surface to
  * trigger events in my game"; README "iPad / phone remote"). serve.py serves the remote page at /remote (tools/remote.html)
  * and keeps in-memory ROOMS keyed by a 6-char code. This part is the player's half:
