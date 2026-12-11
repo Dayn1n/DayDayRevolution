@@ -78,7 +78,8 @@
   body.uiHidden #library { opacity: 0; transform: translateX(-18px); pointer-events: none; }
   /* Active gameplay performance: zero live GPU backdrop-filter blur passes over the 60fps canvas.
      Paused / menu chrome keeps frosted glass; in-play HUD panels switch to crisp translucent fills. */
-  body.uiHidden :is(#topbar, #hud, #library, #libTab, #scoreBox, #sideLife, #sideBoard, #egGauge, #miniHud) {
+  body.uiHidden :is(#topbar, #hud, #library, #milkHud, #libTab, #scoreBox, #sideLife, #sideBoard, #egGauge, #miniHud),
+  body.milkOn :is(#topbar, #hud, #library, #barDrawer, #milkHud, #milkBrowser, #libTab, #scoreBox, #sideLife, #sideBoard, #egGauge, #miniHud) {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
@@ -675,8 +676,13 @@
   }
   #milkCv { /* butterchurn/MilkDrop: the backdrop layer, under the glcv overlay */
     position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none;
-    opacity: 0; transition: opacity 400ms ease;
+    opacity: 0; transition: opacity 260ms ease;
   }
+  #milkDim { /* GPU-free dim overlay over MilkDrop (avoids live CSS brightness filter passes on #milkCv) */
+    position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none;
+    background: #000; opacity: 0; transition: opacity 260ms ease;
+  }
+  body.milkOn #milkDim { opacity: calc(1 - var(--bgOpacity, 0.7)); }
   #bgVideo { /* background video: under the canvas, synced to the song clock */
     position: fixed; inset: 0; width: 100vw; height: 100vh;
     object-fit: cover; z-index: -1; pointer-events: none;
@@ -7122,9 +7128,9 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <span class="filebtn" id="milkFavImpWrap" title="import favourites from a JSON export"><button class="mini" tabindex="-1">&#8682;</button>
         <input type="file" id="milkFavImp" accept=".json,application/json"></span></div>
       <span class="sHelp">Heart the visual on screen; FAV on the MilkDrop bar switches between your hearts only (new song, Next, Random, shuffle). Arrows export / import them.</span></div>
-    <div class="mpRow" title="milkdrop quality: low = 720p at 30 fps (safest on old GPUs); auto = crisp 1080p at 60 fps, auto-lowered per preset if slow; high = native/Retina up to 1440p+ at 60 fps, never lowered"><span>quality</span>
+    <div class="mpRow" title="milkdrop quality: auto = smooth adaptive resolution/FPS (30 fps on mobile, 60 fps on desktop, drops heavy presets to low automatically); low = lighter 30 fps buffer; high = crisp high-res up to 1080p at 60 fps"><span>quality</span>
       <div class="sCtl"><select id="milkQual" class="mini"><option value="auto">auto</option><option value="low">low</option><option value="high">high</option></select>
-      <span id="milkQNote" hidden title="auto quality dropped this preset to low after 2 s of slow frames; pick high to override">quality lowered for this preset: slow frames</span></div>
+      <span id="milkQNote" hidden title="auto quality dropped this preset to low after slow frames; pick high to override">quality lowered for this preset: slow frames</span></div>
       <span class="sHelp">Lower it if the game stutters while MilkDrop is on.</span></div>
     </div>
     <div class="sSec"><div class="sSecT">life bar</div>
@@ -7542,6 +7548,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   <canvas id="skinCv"></canvas>
   <canvas id="milkCv"></canvas>
   <canvas id="milkOut"></canvas>
+  <div id="milkDim" aria-hidden="true"></div>
   <canvas id="glcv"></canvas>
   <div id="themeFx" aria-hidden="true"></div>
   <canvas id="cv"></canvas>
@@ -10426,7 +10433,7 @@ const vizGL = {
   warp: null, shape: null, stars: null, comp: null, // programs {p, u:{...}}
   vao: null, starVao: null, starBuf: null,
   NSTARS: 160, sa: null, sd: null, sz: null, sbuf: null, // particle state
-  col: new Float32Array(3), time: 0, cleared: true,
+  col: new Float32Array(3), time: 0, cleared: true, _hidden: null,
 };
 
 const VIZ_VS_FS = `#version 300 es
@@ -10744,7 +10751,19 @@ function vizGLSetup() { // (re)create all GL objects on the current context
   vizGL.freqN = 1; vizGL.waveN = 1;
   vizGL.tex = [null, null]; vizGL.fbo = [null, null]; vizGL.fw = 0;
   vizGL.ok = true;
+  if (viz.mode === "off" || viz.intensity <= 0.01 || (typeof vizOverlayOff === "function" && vizOverlayOff())) {
+    vizGlHiddenSync(true);
+  }
   return true;
+}
+
+function vizGlHiddenSync(hide) {
+  const c = vizGL.cv || document.getElementById("glcv");
+  if (!c) return;
+  const want = !!hide;
+  if (vizGL._hidden === want) return;
+  vizGL._hidden = want;
+  c.style.display = want ? "none" : "";
 }
 
 function vizGLSpawnStar(i) {
@@ -10756,6 +10775,11 @@ function vizGLSpawnStar(i) {
 function vizGLResize() { // display canvas at full res, feedback FBOs capped ~1080p
   const gl = vizGL.gl, c = vizGL.cv;
   if (!vizGL.ok) return;
+  if (viz.mode === "off" || viz.intensity <= 0.01 || (typeof vizOverlayOff === "function" && vizOverlayOff()) || (typeof liteOn === "function" && liteOn())) {
+    vizGlHiddenSync(true);
+    return;
+  }
+  vizGlHiddenSync(false);
   c.width = Math.round(FW * DPR); c.height = Math.round(FH * DPR);
   const s = Math.min(1, 1920 / c.width, 1080 / c.height);
   const fw = Math.max(64, Math.round(c.width * s)), fh = Math.max(64, Math.round(c.height * s));
@@ -10956,7 +10980,11 @@ function updateChromePulse() {
 }
 
 function drawViz(g, t, tim) {
-  if (viz.mode === "off" || viz.intensity <= 0.01 || vizOverlayOff() || liteOn()) { if (viz.gl) vizGLClear(); return; }   // phone lite (92): no visualizer
+  if (viz.mode === "off" || viz.intensity <= 0.01 || vizOverlayOff() || liteOn()) {
+    if (viz.gl) { vizGLClear(); vizGlHiddenSync(true); }
+    return;   // phone lite (92): no visualizer
+  }
+  if (viz.gl) vizGlHiddenSync(false);
   const now = performance.now();
   const dt = viz.lastNow ? Math.min(100, now - viz.lastNow) : 16.7;
   viz.lastNow = now;
@@ -20583,6 +20611,9 @@ function vizSyncUi() {
     (viz.gl ? "WebGL2" : "2D canvas") + " renderer)" +
     "";
   $("vizInt").value = Math.round(viz.intensity * 100);
+  if (typeof vizGlHiddenSync === "function") {
+    vizGlHiddenSync(viz.mode === "off" || viz.intensity <= 0.01 || vizOverlayOff() || (typeof liteOn === "function" && liteOn()));
+  }
 }
 $("vizBtn").addEventListener("click", () => {
   const i = viz.MODES.indexOf(viz.mode);
@@ -22249,6 +22280,7 @@ const milk = {
   cur: null,                 // "cat/name" currently playing
   hist: [], histPos: -1,     // preset history (last 50 played), back/forward walk it
   _song: null, _cycleAt: 0, _frame: 0, _initQ: 0,
+  _busyPlay: 0, _meshW: 0, _meshH: 0, _cache: new Map(), _hudGeoKey: "",
 };
 
 const MILK_KEY = "stepgen.milk";
@@ -22337,26 +22369,42 @@ function milkLoad() {   // engine + preset index, once; resolves false when unav
   return milk.loading;
 }
 
-function milkDims() {   // crisp native/DPR-aware WebGL2 buffer sized per device orientation so MilkDrop stays sharp without starving the notefield
-  const cv = $("milkCv");
-  const r = cv ? cv.getBoundingClientRect() : null;
-  const rw = Math.max(160, (r && r.width) || innerWidth || 1280);
-  const rh = Math.max(90, (r && r.height) || innerHeight || 720);
+function milkIsTouch() {
+  return (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) ||
+    Math.min(innerWidth || 1280, innerHeight || 720) < 600;
+}
+function milkDims() {   // crisp WebGL2 buffer sized per device orientation so MilkDrop stays smooth without starving the notefield
+  const rw = Math.max(160, innerWidth || 1280);
+  const rh = Math.max(90, innerHeight || 720);
   const hi = milk.quality === "high";
-  const isTouch = (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) || Math.min(rw, rh) < 600;
-  // Auto-high renders native up to 1080p desktop / 720x1080 portrait phone (up to 1.5x DPR);
-  // explicit High unlocks up to 2560x1600 desktop / 960x1440 phone (up to 2x DPR);
-  // Low falls back cleanly to 720p desktop / 480x720 phone instead of muddy 270p.
-  const dprCap = hi ? (isTouch ? 1.5 : (milk.qUser === "high" ? 2 : 1.5)) : 1;
+  const isTouch = milkIsTouch();
+  const explicitHi = hi && milk.qUser === "high";
+  let dprCap, maxLong, maxShort;
+  if (isTouch) {
+    if (!hi) { dprCap = 1; maxLong = 640; maxShort = 360; }
+    else if (explicitHi) { dprCap = 1.25; maxLong = 1024; maxShort = 600; }
+    else { dprCap = 1; maxLong = 800; maxShort = 480; }
+  } else {
+    if (!hi) { dprCap = 1; maxLong = 854; maxShort = 480; }
+    else if (explicitHi) { dprCap = 1.5; maxLong = 1920; maxShort = 1080; }
+    else { dprCap = 1; maxLong = 1280; maxShort = 720; }
+  }
   const dpr = Math.min(dprCap, window.devicePixelRatio || 1);
   const tw = rw * dpr, th = rh * dpr;
-  const maxLong = hi ? (isTouch ? (milk.qUser === "high" ? 1440 : 1080) : (milk.qUser === "high" ? 2560 : 1920)) : (isTouch ? 720 : 1280);
-  const maxShort = hi ? (isTouch ? (milk.qUser === "high" ? 960 : 720) : (milk.qUser === "high" ? 1600 : 1080)) : (isTouch ? 480 : 720);
   const portrait = th > tw;
   const maxW = portrait ? maxShort : maxLong, maxH = portrait ? maxLong : maxShort;
-  const scale = hi ? 1 : 0.7;
-  const s = Math.min(scale, maxW / tw, maxH / th);
+  const s = Math.min(1, maxW / tw, maxH / th);
   return [Math.max(160, Math.round(tw * s)), Math.max(90, Math.round(th * s))];
+}
+function milkMeshDims() {
+  if (milk.quality !== "high") return [24, 18];
+  if (milkIsTouch()) return milk.qUser === "high" ? [36, 27] : [28, 20];
+  return milk.qUser === "high" ? [48, 36] : [32, 24];
+}
+function milkRenderFps() {
+  if (milk.quality !== "high") return 30;
+  if (milkIsTouch() && milk.qUser !== "high") return 30;
+  return 60;
 }
 // reduce-flashing OUTPUT limiter (orchestrator review, 2026-10-24): caps what
 // reaches the eye, not what the analyser feeds the preset. A preset can strobe
@@ -22436,16 +22484,17 @@ const outLim = {
 function milkInit() {   // visualizer on #milkCv, tapped off the player's analyser
   if (milk.vis) return true;
   const cv = $("milkCv"), ctx = audio.ensure();
-  const hi = milk.quality === "high";
-  const [w, h] = milkDims();
+  const [w, h] = milkDims(), [mw, mh] = milkMeshDims();
   cv.width = w; cv.height = h;   // butterchurn never sizes the canvas itself: 300x150 default otherwise
+  milk._meshW = mw; milk._meshH = mh;
+  milk._vpKey = innerWidth + "x" + innerHeight + "@" + (window.devicePixelRatio || 1);
   try {
     cv.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: "high-performance" });
   } catch (e) {}
   milk.vis = milk.bc.createVisualizer(ctx, cv, {
     width: w, height: h, pixelRatio: 1, textureRatio: 1,
-    meshWidth: hi ? 48 : 32, meshHeight: hi ? 36 : 24,
-    outputFXAA: hi,
+    meshWidth: mw, meshHeight: mh,
+    outputFXAA: false,
   });
   milk.vis.connectAudio(audio.analyser);   // read-only tap; the game clock never hears it
   return true;
@@ -22457,10 +22506,12 @@ function milkCtxLost() {   // 14 audio.recover() replaced a dead AudioContext: t
 }
 function milkResize() {
   if (!milk.vis) return;
-  const cv = $("milkCv"), [w, h] = milkDims();
-  if (cv.width === w && cv.height === h) return;
+  const cv = $("milkCv"), [w, h] = milkDims(), [mw, mh] = milkMeshDims();
+  if (Math.abs(cv.width - w) <= 2 && Math.abs(cv.height - h) <= 2 &&
+      milk._meshW === mw && milk._meshH === mh) return;
+  milk._meshW = mw; milk._meshH = mh;
   cv.width = w; cv.height = h;
-  milk.vis.setRendererSize(w, h);   // the vendored build's API (setOutputSize does not exist)
+  milk.vis.setRendererSize(w, h, { meshWidth: mw, meshHeight: mh });   // the vendored build's API (setOutputSize does not exist)
 }
 
 function milkAll() {   // flat ["cat/name"] over the index; auto pools only - favourites, the skip/heavy lists and "! Transition" stay out
@@ -22674,28 +22725,59 @@ function milkPresetBad(p) {
   return null;
 }
 /* MILK-GUARD-END */
+function milkPresetClone(p) {
+  return typeof structuredClone === "function" ? structuredClone(p) : JSON.parse(JSON.stringify(p));
+}
+function milkCachePut(id, preset) {
+  if (!milk._cache) milk._cache = new Map();
+  if (milk._cache.has(id)) milk._cache.delete(id);
+  else if (milk._cache.size >= 8) {
+    const oldest = milk._cache.keys().next().value;
+    if (oldest !== undefined) milk._cache.delete(oldest);
+  }
+  milk._cache.set(id, preset);
+}
 async function milkPlay(id, blend, opts) {   // id = "cat/name"; opts.user = picked by hand
   const seq = (milk._playSeq = (milk._playSeq || 0) + 1);
   const warm = !!(opts && opts.warm);
   const allow = () => milkActive() || (warm && !!bg.milkFallback && !bgWantedUrl() && !milk.failed && !liteOn());
-  if (!(await milkLoad())) return;
-  if (seq !== milk._playSeq || !allow() || !milkInit()) return;
-  const [cat, name] = id.split("/");
-  if (!cat || !name) return;
+  if (!allow()) return;
+  milk._busyPlay = seq;
   try {
-    const r = await fetch(sgUrl(`/milkpresets/${encodeURIComponent(cat)}/${encodeURIComponent(name)}.json`));
-    if (!r.ok) throw new Error("preset " + r.status);
-    const q = milk.qUser === "auto" && milk.lowQ.has(id) ? "low" : milkQBase();   // auto: heavy earners replay at low
-    const preset = await r.json();
+    if (!(await milkLoad())) return;
     if (seq !== milk._playSeq || !allow()) return;
-    const bad = milkPresetBad(preset);   // a preset is code (new Function): only the converter's grammar runs
-    if (bad) throw new Error("refused, not a converted preset: " + bad);
+    const i = typeof id === "string" ? id.indexOf("/") : -1;
+    const cat = i > 0 ? id.slice(0, i) : "", name = i > 0 ? id.slice(i + 1) : "";
+    if (!cat || !name) return;
+    let preset = milk._cache && milk._cache.get(id);
+    if (preset) {
+      milkCachePut(id, preset);
+      preset = milkPresetClone(preset);
+    } else {
+      const r = await fetch(sgUrl(`/milkpresets/${encodeURIComponent(cat)}/${encodeURIComponent(name)}.json`));
+      if (!r.ok) {
+        if (!(opts && opts.user) && !(opts && opts._fallback) && seq === milk._playSeq && allow()) {
+          milkRandom(0, { warm, _fallback: true });
+        }
+        return;
+      }
+      const raw = await r.json();
+      if (seq !== milk._playSeq || !allow()) return;
+      const bad = milkPresetBad(raw);   // a preset is code (new Function): only the converter's grammar runs
+      if (bad) throw new Error("refused, not a converted preset: " + bad);
+      milkCachePut(id, raw);
+      preset = milkPresetClone(raw);
+    }
+    if (seq !== milk._playSeq || !allow() || !milkInit()) return;
+    const q = milk.qUser === "auto" && milk.lowQ.has(id) ? "low" : milkQBase();   // auto: heavy earners replay at low
     if (q !== milk.quality) milkQualityApply(q);
-    const blendSec = blend == null ? 2.7 : blend;
+    const defBlend = (milkIsTouch() || milk.quality === "low") ? 0 : 0.9;
+    const blendSec = blend == null ? defBlend : blend;
     milk.vis.loadPreset(preset, blendSec);   // projectM-style blend
     milk._switchAt = performance.now();
-    milk._blendUntil = milk._switchAt + blendSec * 1000 + 800;
+    milk._blendUntil = milk._switchAt + blendSec * 1000 + 400;
     milk.cur = id; milk.cat = cat; milk.preset = name;
+    if (warm || milkActive()) milk._song = app.song;
     if (!opts || opts.hist !== false) {   // record: walking back/forward doesn't
       milk.hist.length = milk.histPos + 1;   // drop the redo tail first
       milk.hist.push(id);
@@ -22703,11 +22785,15 @@ async function milkPlay(id, blend, opts) {   // id = "cat/name"; opts.user = pic
       milk.histPos = milk.hist.length - 1;
     }
     {   // broken-conversion probe: judges only after the blend + a second to settle
-      const t0 = performance.now(), b = blend == null ? 2.7 : blend;
-      milk._watch = { id, t0, last: 0, settleAt: t0 + b * 1000 + 1000, user: !!(opts && opts.user) };
+      const t0 = performance.now();
+      milk._watch = { id, t0, last: 0, settleAt: t0 + blendSec * 1000 + 1000, user: !!(opts && opts.user) };
     }
     milkFavSync(); milkHudSync(); if (!warm || milkActive()) milkHudFlash(); milkPersist(); milkQNoteSync();
-  } catch (e) { console.warn("milkdrop preset failed:", id, e.message); }
+  } catch (e) {
+    console.warn("milkdrop preset failed:", id, e.message);
+  } finally {
+    if (milk._busyPlay === seq) milk._busyPlay = 0;
+  }
 }
 function milkKnown(id) {   // still in the preset index (always true before the index loads)
   const i = id.indexOf("/");
@@ -22795,14 +22881,15 @@ function milkFallbackOn() {
 function milkWarm() {   // fallback on, MilkDrop not shown yet: engine + the user's preset made ready in an
   // idle slice (context + shader compile), so the first swap to a theme without a background shows it
   // at once instead of compiling in the swap frame. Nothing renders until milkActive().
-  if (milk._warm || milk.vis || milk.failed || liteOn()) return;
+  if (milk._warm || milk.vis || milk._busyPlay || milk.failed || liteOn()) return;
   milk._warm = true;
   const go = async () => {
-    if (milk.vis || !(await milkLoad()) || milk.vis) return;
-    const id = milk.cur || (milk.cat && milk.preset ? milk.cat + "/" + milk.preset : null);
+    if (milk.vis || milk._busyPlay || !(await milkLoad()) || milk.vis || !bg.milkFallback || liteOn()) return;
+    const cand = milk.cur || (milk.cat && milk.preset ? milk.cat + "/" + milk.preset : null);
+    const id = cand && milkKnown(cand) && !milkBlocked(cand) ? cand : null;
     if (id) milkPlay(id, 0, { warm: true }); else milkRandom(0, { warm: true });
   };
-  if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 500);
+  if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 350);
 }
 function milkGrpSync() {   // preset drawer lives in the backdrop group (also for the fallback: its settings are these)
   const g = $("milkGrp"); if (g) g.style.display = milkModePicked() || bg.milkFallback ? "" : "none";
@@ -22826,14 +22913,32 @@ function milkHudTick() {   // visibility: chrome up, or flashing; docked bottom-
   if (el.hidden === active) el.hidden = !active;   // hidden attr only tracks activation
   const chromeUp = !document.body.classList.contains("uiHidden");
   const flashing = active && !chromeUp && performance.now() < (milk._flashUntil || 0);
-  el.classList.toggle("show", active && (chromeUp || flashing));
+  const shown = active && (chromeUp || flashing);
+  el.classList.toggle("show", shown);
   el.classList.toggle("flashing", flashing);
+  if (!shown) return;
+  if (document.body.classList.contains("phonePortrait") || document.body.classList.contains("phoneLandscape")) return;
   // tight gutter (library .. lanes under ~240px): buttons-only, name to tooltip/flash
   const now = performance.now();
   if (now > (milk._tightAt || 0)) {
     milk._tightAt = now + 500;
-    const fv = parseFloat(getComputedStyle($("stage")).getPropertyValue("--fieldLv"));
+    const stgEl = $("stage");
     const lib = document.getElementById("library");
+    const mhEl = $("miniHud");
+    const abEl = $("autoBadge");
+    const gk = [
+      innerWidth, innerHeight, app._fieldLv || 0, app._fieldL || 0,
+      chromeUp ? 1 : 0, flashing ? 1 : 0,
+      app.chartIdx | 0,
+      abEl && !abEl.hidden ? 1 : 0,
+      document.body.classList.contains("hasLibrary") ? 1 : 0,
+      lib && lib.classList.contains("collapsed") ? 1 : 0,
+      mhEl ? mhEl.className : "",
+      ...(mhEl ? [...mhEl.children].filter(c => c.id !== "mTime" && c.id !== "mFps").map(c => c.textContent) : []),
+    ].join("|");
+    if (milk._hudGeoKey === gk) return;
+    milk._hudGeoKey = gk;
+    const fv = Number.isFinite(app._fieldLv) ? app._fieldLv : parseFloat(getComputedStyle(stgEl).getPropertyValue("--fieldLv"));
     const libR = lib && getComputedStyle(lib).visibility !== "hidden" ? lib.getBoundingClientRect().right : 0;   // hidden library (23 libSet): no gutter edge
     // tight gutter: the name hides (flash chip only); also forced below when
     // the 48px buttons block leaves it under ~90px. chrome-up measures the library..lanes
@@ -22849,12 +22954,11 @@ function milkHudTick() {   // visibility: chrome up, or flashing; docked bottom-
     // Hidden functions stay reachable: random = fwd at the history tail,
     // favourites = browser hearts, lock/browser = backdrop drawer.
     {
-      const stgL = $("stage").getBoundingClientRect().left;
-      const fl2 = parseFloat(getComputedStyle($("stage")).getPropertyValue("--fieldL"));
+      const stgL = stgEl.getBoundingClientRect().left;
+      const fl2 = Number.isFinite(app._fieldL) ? app._fieldL : parseFloat(getComputedStyle(stgEl).getPropertyValue("--fieldL"));
       const hidden = document.body.classList.contains("uiHidden");
       const capR = hidden ? fv - 36 : stgL + fl2 - 28;
       const dockL = hidden ? 18 : stgL + 18;
-      const mhEl = $("miniHud");
       const mhR2 = mhEl ? mhEl.getBoundingClientRect() : { right: dockL, width: 0 };
       // the readout's NATURAL right edge: in play it shrinks (and clips) so the strip keeps its row (01-base.css), and
       // its squeezed rect would hand that room back to the buttons on the next tick (more columns, a narrower readout,
@@ -23156,17 +23260,20 @@ function milkPerfTick(dtOverride) {   // dtOverride: test hook, ms gap for THIS 
   // the median gap of the last 2 s: one-off spikes (song loads, GC) cannot
   // move it; only a preset that genuinely drags the whole loop does
   const med = w.g.slice().sort((a, b) => a - b)[w.g.length >> 1];
-  const sustained = (stamp - w.t[0]) > 1600;   // the window is mostly real time
+  const hiQ = milk.quality === "high";
+  const sustained = (stamp - w.t[0]) > (hiQ ? 1100 : 1600);
+  const holdMs = hiQ ? 800 : 1500;
   if (sustained && 1000 / med < milkTargetFps()) {
     if (!w.lowSince) w.lowSince = stamp;
-    else if (stamp - w.lowSince >= 1200) {
-      w.lowSince = 0;   // stage boundary: the next stage gets 2 s more, same test
+    else if (stamp - w.lowSince >= holdMs) {
+      w.lowSince = 0;   // stage boundary: reset perf window when dropping quality so low-tier judges cleanly
       const fps = Math.round(1000 / med);
-      if (milk.quality === "high" && milk.qUser !== "auto") return;   // explicit high: the user's choice sticks (D, 2026-10-26)
-      if (milk.quality === "high") {
+      if (hiQ && milk.qUser !== "auto") return;   // explicit high: the user's choice sticks (D, 2026-10-26)
+      if (hiQ) {
         milk.lowQ.add(milk.cur);
-        console.warn("milkdrop heavy preset, low quality:", milk.cur, "(" + fps + " fps 2 s median)");
+        console.warn("milkdrop heavy preset, low quality:", milk.cur, "(" + fps + " fps median)");
         milkQualityApply("low");
+        milk._perf = null;
         return;
       }
       if (milk.favs.includes(milk.cur)) return;   // a favourite stays playable at low quality: never heavy-listed
@@ -23179,35 +23286,42 @@ function milkPerfProbe(gapMs) { milkPerfTick(gapMs); }   // smoke guard: inject 
 
 function milkFrame() {   // backdrop driver, called every frame from worldFrame (30)
   const cv = $("milkCv");
-  {   // glcv visibility follows vizOverlayOff() (29): currently always shown,
-    // so every viz mode, auto included, layers over the backdrop (D 2026-10-26).
-    const hide = vizOverlayOff();
-    if (hide !== milk._glcvHidden) {
-      milk._glcvHidden = hide;
+  {   // glcv stays hidden when viz is off so MilkDrop doesn't composite through a dead fullscreen WebGL2 layer
+    const hideGl = vizOverlayOff() || (typeof viz === "object" && (viz.mode === "off" || viz.intensity <= 0.01)) || liteOn();
+    if (typeof vizGlHiddenSync === "function") vizGlHiddenSync(hideGl);
+    else if (hideGl !== milk._glcvHidden) {
+      milk._glcvHidden = hideGl;
       const el = $("glcv");
-      if (el) el.style.display = hide ? "none" : "";
+      if (el) el.style.display = hideGl ? "none" : "";
     }
   }
-  if (!milkActive()) { if (milk._on) milkHide(); if (bg.milkFallback && !milk.vis) milkWarm(); return; }
+  if (!milkActive()) {
+    if (milk._on) milkHide();
+    if (bg.milkFallback && !milk.vis && !milk.loading && !milk._busyPlay) milkWarm();
+    return;
+  }
   if (milk.failed) { cv.style.opacity = 0; return; }
   if (!milk.vis) {
-    if (!milk.loading) {   // first activation: restore the pick or go random
-      const id = milk.cur || (milk.cat && milk.preset ? milk.cat + "/" + milk.preset : null);
+    if (!milk.loading && !milk._busyPlay) {   // first activation: restore the pick or go random
+      const cand = milk.cur || (milk.cat && milk.preset ? milk.cat + "/" + milk.preset : null);
+      const id = cand && milkKnown(cand) ? cand : null;
       if (id) milkPlay(id, 0); else milkRandom(0);
     }
     return;
   }
+  const entering = !milk._on;
   milk._on = true;
-  cv.style.opacity = 1;   // milkdrop owns the backdrop layer while active
-  if (milk._dim !== bg.dim) {   // live-follow the shared background dim slider
-    milk._dim = bg.dim;
-    cv.style.filter = "brightness(" + bg.dim + ")";   // brightness, not opacity: saturated, nothing shows through
-  }
+  cv.style.opacity = 1;   // milkdrop owns the backdrop layer while active (dimming is handled by #milkDim)
+  if (cv.style.filter) cv.style.filter = "";
   document.body.classList.add("milkOn");
   milkHudTick();
   if (milk._song !== app.song) {   // a new song landed
+    const hadSong = milk._song != null;
     milk._song = app.song;
-    if (milk.mode === "song") milkRandom(2.7);   // lock/cycle: pinned, nothing switches; shuffle or not, the pool rule
+    if (milk.mode === "song" && !milk._busyPlay && (hadSong || !milk.cur)) {
+      const b = (entering || milkIsTouch() || milk.quality === "low") ? 0 : 0.9;
+      milkRandom(b);
+    }
   }
   // cycle mode, or shuffle (unless pinned): a change every ~30 s on a strong beat
   if ((milk.mode === "cycle" || (milk.shuffle && milk.mode !== "lock")) && audio.playing) {
@@ -23221,12 +23335,11 @@ function milkFrame() {   // backdrop driver, called every frame from worldFrame 
   if (milk._vpKey !== vpKey) { milk._vpKey = vpKey; milkResize(); }
   milk._frame++;
   milkPerfTick();   // heavy-preset watchdog (page fps shares the notefield's loop)
-  // Even-divisor display pacing: locked 60 fps on 60/120/240 Hz (72 fps on 144 Hz) in High,
-  // locked 30 fps in Low, with phase tolerance so 60 Hz never skips alternating vSync frames.
+  // Even-divisor display pacing: 30 fps on mobile/low so the notefield stays locked, 60 fps on desktop high.
   const now = performance.now();
   const hz = Math.min(Math.max(milk._refresh || 60, 30), 480);
   const one = 1000 / hz;
-  const every = Math.max(1, Math.round(hz / (milk.quality === "high" ? 60 : 30)));
+  const every = Math.max(1, Math.round(hz / milkRenderFps()));
   const stepMs = every * one;
   if (now - (milk._lastRender || 0) < stepMs - one * 0.45) return;
   milk._lastRender = now;
@@ -23253,6 +23366,7 @@ function milkLimiterTick() {
 }
 function milkHide() {
   milk._on = false;
+  milk._busyPlay = 0;
   milk._playSeq = (milk._playSeq || 0) + 1;
   if (!milk.vis) milk._warm = false;
   milk._watch = null;
@@ -23265,7 +23379,8 @@ function milkHide() {
   const cv = $("milkCv");
   if (cv && typeof outLim === "object" && outLim._st) outLim._st.delete(cv);
   if (cv && cv.style.opacity !== "0") cv.style.opacity = 0;
-  if (cv && cv.style.filter) { cv.style.filter = ""; milk._dim = null; }
+  if (cv && cv.style.filter) cv.style.filter = "";
+  milk._dim = null;
   const mo = $("milkOut");
   if (mo && mo.width && mo.height) {
     const mg = mo.getContext("2d");
@@ -23287,10 +23402,11 @@ function milkQualityApply(q) {
   milkQNoteSync();
   if (milk._watch) milk._watch.settleAt = Math.max(milk._watch.settleAt || 0, performance.now() + 1000);   // resize clears the buffer: settle again
   if (milk.vis) {   // resize in place; never build a second visualizer on the same context
-    const hi = milk.quality === "high";
-    milk.vis.setInternalMeshSize(hi ? 48 : 32, hi ? 36 : 24);
-    if (typeof milk.vis.setOutputAA === "function") milk.vis.setOutputAA(hi);
-    milkResize();
+    if (typeof milk.vis.setOutputAA === "function") milk.vis.setOutputAA(false);
+    const cv = $("milkCv"), [w, h] = milkDims(), [mw, mh] = milkMeshDims();
+    milk._meshW = mw; milk._meshH = mh;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    milk.vis.setRendererSize(w, h, { meshWidth: mw, meshHeight: mh });
   }
 }
 // user pick from the quality select: overrides the watchdog for this preset
@@ -23336,7 +23452,8 @@ $("milkPreset").addEventListener("change", () => {
   const v = $("milkPreset").value;
   const id = milk.cat === "favs" ? v : milk.cat + "/" + v;
   milk.preset = v; milkPersist();
-  if (milkActive()) milkPlay(id, null, { user: true }); else milk.cur = id;   // explicit pick: default blend
+  if (milkActive()) milkPlay(id, null, { user: true });   // explicit pick: default blend
+  else { milk.cur = id; if (bg.milkFallback) milkPlay(id, 0, { warm: true, user: true }); }
 });
 $("milkMode").addEventListener("change", () => {
   milk.mode = $("milkMode").value;
@@ -23424,6 +23541,7 @@ document.addEventListener("pointerdown", e => {
 });
 window.addEventListener("resize", milkResize);
 if (window.visualViewport) window.visualViewport.addEventListener("resize", milkResize);
+if (typeof onPaletteSwap === "function") onPaletteSwap(() => { milk._hudGeoKey = ""; milk._mhNatKey = ""; });
 
 milkRestore();
 milkFavsUnblock();   // migration + standing rule: favourites never sit on an auto list
