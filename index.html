@@ -6901,7 +6901,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <span class="filebtn" id="milkFavImpWrap" title="import favourites from a JSON export"><button class="mini" tabindex="-1">&#8682;</button>
         <input type="file" id="milkFavImp" accept=".json,application/json"></span></div>
       <span class="sHelp">Heart the visual on screen; FAV on the MilkDrop bar switches between your hearts only (new song, Next, Random, shuffle). Arrows export / import them.</span></div>
-    <div class="mpRow" title="milkdrop quality: low = half resolution and every 2nd frame (safest on old GPUs); high = full resolution, every frame; auto = high, lowered per preset when that preset drags the frame rate (a note says so). low and high are never changed for you"><span>quality</span>
+    <div class="mpRow" title="milkdrop quality: low = 720p at 30 fps (safest on old GPUs); auto = crisp 1080p at 60 fps, auto-lowered per preset if slow; high = native/Retina up to 1440p+ at 60 fps, never lowered"><span>quality</span>
       <div class="sCtl"><select id="milkQual" class="mini"><option value="auto">auto</option><option value="low">low</option><option value="high">high</option></select>
       <span id="milkQNote" hidden title="auto quality dropped this preset to low after 2 s of slow frames; pick high to override">quality lowered for this preset: slow frames</span></div>
       <span class="sHelp">Lower it if the game stutters while MilkDrop is on.</span></div>
@@ -19899,15 +19899,26 @@ function milkLoad() {   // engine + preset index, once; resolves false when unav
   return milk.loading;
 }
 
-function milkDims() {   // capped internal WebGL2 buffer so ambient MilkDrop never starves the 60-240Hz notefield
+function milkDims() {   // crisp native/DPR-aware WebGL2 buffer sized per device orientation so MilkDrop stays sharp without starving the notefield
   const cv = $("milkCv");
-  const r = cv.getBoundingClientRect();
-  const rw = Math.max(160, r.width || innerWidth || 1280);
-  const rh = Math.max(90, r.height || innerHeight || 720);
+  const r = cv ? cv.getBoundingClientRect() : null;
+  const rw = Math.max(160, (r && r.width) || innerWidth || 1280);
+  const rh = Math.max(90, (r && r.height) || innerHeight || 720);
   const hi = milk.quality === "high";
-  const maxW = hi ? 854 : 480, maxH = hi ? 480 : 270;
-  const s = Math.min(hi ? 1 : 0.5, maxW / rw, maxH / rh);
-  return [Math.max(160, Math.round(rw * s)), Math.max(90, Math.round(rh * s))];
+  const isTouch = (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) || Math.min(rw, rh) < 600;
+  // Auto-high renders native up to 1080p desktop / 720x1080 portrait phone (up to 1.5x DPR);
+  // explicit High unlocks up to 2560x1600 desktop / 960x1440 phone (up to 2x DPR);
+  // Low falls back cleanly to 720p desktop / 480x720 phone instead of muddy 270p.
+  const dprCap = hi ? (isTouch ? 1.5 : (milk.qUser === "high" ? 2 : 1.5)) : 1;
+  const dpr = Math.min(dprCap, window.devicePixelRatio || 1);
+  const tw = rw * dpr, th = rh * dpr;
+  const maxLong = hi ? (isTouch ? (milk.qUser === "high" ? 1440 : 1080) : (milk.qUser === "high" ? 2560 : 1920)) : (isTouch ? 720 : 1280);
+  const maxShort = hi ? (isTouch ? (milk.qUser === "high" ? 960 : 720) : (milk.qUser === "high" ? 1600 : 1080)) : (isTouch ? 480 : 720);
+  const portrait = th > tw;
+  const maxW = portrait ? maxShort : maxLong, maxH = portrait ? maxLong : maxShort;
+  const scale = hi ? 1 : 0.7;
+  const s = Math.min(scale, maxW / tw, maxH / th);
+  return [Math.max(160, Math.round(tw * s)), Math.max(90, Math.round(th * s))];
 }
 // reduce-flashing OUTPUT limiter (orchestrator review, 2026-10-24): caps what
 // reaches the eye, not what the analyser feeds the preset. A preset can strobe
@@ -19990,9 +20001,13 @@ function milkInit() {   // visualizer on #milkCv, tapped off the player's analys
   const hi = milk.quality === "high";
   const [w, h] = milkDims();
   cv.width = w; cv.height = h;   // butterchurn never sizes the canvas itself: 300x150 default otherwise
+  try {
+    cv.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: "high-performance" });
+  } catch (e) {}
   milk.vis = milk.bc.createVisualizer(ctx, cv, {
     width: w, height: h, pixelRatio: 1, textureRatio: 1,
-    meshX: hi ? 32 : 20, meshY: hi ? 24 : 14,
+    meshWidth: hi ? 48 : 32, meshHeight: hi ? 36 : 24,
+    outputFXAA: hi,
   });
   milk.vis.connectAudio(audio.analyser);   // read-only tap; the game clock never hears it
   return true;
@@ -20230,7 +20245,7 @@ async function milkPlay(id, blend, opts) {   // id = "cat/name"; opts.user = pic
   const [cat, name] = id.split("/");
   if (!cat || !name) return;
   try {
-    const r = await fetch(`/milkpresets/${encodeURIComponent(cat)}/${encodeURIComponent(name)}.json`);
+    const r = await fetch(sgUrl(`/milkpresets/${encodeURIComponent(cat)}/${encodeURIComponent(name)}.json`));
     if (!r.ok) throw new Error("preset " + r.status);
     const q = milk.qUser === "auto" && milk.lowQ.has(id) ? "low" : milkQBase();   // auto: heavy earners replay at low
     const preset = await r.json();
@@ -20238,7 +20253,10 @@ async function milkPlay(id, blend, opts) {   // id = "cat/name"; opts.user = pic
     const bad = milkPresetBad(preset);   // a preset is code (new Function): only the converter's grammar runs
     if (bad) throw new Error("refused, not a converted preset: " + bad);
     if (q !== milk.quality) milkQualityApply(q);
-    milk.vis.loadPreset(preset, blend == null ? 2.7 : blend);   // projectM-style blend
+    const blendSec = blend == null ? 2.7 : blend;
+    milk.vis.loadPreset(preset, blendSec);   // projectM-style blend
+    milk._switchAt = performance.now();
+    milk._blendUntil = milk._switchAt + blendSec * 1000 + 800;
     milk.cur = id; milk.cat = cat; milk.preset = name;
     if (!opts || opts.hist !== false) {   // record: walking back/forward doesn't
       milk.hist.length = milk.histPos + 1;   // drop the redo tail first
@@ -20382,7 +20400,7 @@ function milkHudTick() {   // visibility: chrome up, or flashing; docked bottom-
     // tight gutter: the name hides (flash chip only); also forced below when
     // the 48px buttons block leaves it under ~90px. chrome-up measures the library..lanes
     // gutter; in play the library is hidden (libR 0) so use the viewport gutter
-    document.body.classList.toggle("milkTight", !!(fv && (libR ? (fv - libR) < 300 : fv < 300)));
+    document.body.classList.toggle("milkTight", innerWidth < 600 || !!(fv && (libR ? (fv - libR) < 300 : fv < 300)));
     // crush tiers: the strip's capped box can be narrower than the buttons
     // row (chrome-up caps it at --fieldL - 28; play caps the DOCK at fieldLv -
     // 36), and overflow is visible, so buttons painted INTO the lanes at
@@ -20676,12 +20694,13 @@ function milkCalibrateTick(now) {   // from the render loop (21): the reference 
   }
 }
 function milkTargetFps() {
-  const refresh = Math.min(Math.max(milk._refresh || 120, 30), 480);
-  return Math.min(120, refresh / 2);
+  const refresh = Math.min(Math.max(milk._refresh || 60, 30), 480);
+  return Math.min(50, Math.max(24, refresh * 0.6));
 }
 function milkPerfTick(dtOverride) {   // dtOverride: test hook, ms gap for THIS tick only
   if (!milk.vis || !milkActive() || milk.failed || !milk.cur || !milk._refresh) return;
   const now = performance.now();
+  if (dtOverride == null && milk._blendUntil && now < milk._blendUntil) return;   // don't penalize dual-preset crossfade cost
   const w = milk._perf;
   if (!w || w.id !== milk.cur || w.song !== app.song) {   // preset or song changed: fresh window
     milk._perf = { id: milk.cur, song: app.song, t: [], g: [], lowSince: 0, last: now, vt: 0 };
@@ -20760,12 +20779,18 @@ function milkFrame() {   // backdrop driver, called every frame from worldFrame 
       milk._cutPending = true; milk._cutBase = null;   // cut on the next strong beat, not mid-bar
     }
   } else milk._cycleAt = 0;
+  const vpKey = innerWidth + "x" + innerHeight + "@" + (window.devicePixelRatio || 1);
+  if (milk._vpKey !== vpKey) { milk._vpKey = vpKey; milkResize(); }
   milk._frame++;
   milkPerfTick();   // heavy-preset watchdog (page fps shares the notefield's loop)
-  // render cap: keep ambient MilkDrop at ~45 fps (high) / 30 fps (low) so the 60-240 Hz notefield never drops frames
-  const minDt = milk.quality === "high" ? 22 : 33;
+  // Even-divisor display pacing: locked 60 fps on 60/120/240 Hz (72 fps on 144 Hz) in High,
+  // locked 30 fps in Low, with phase tolerance so 60 Hz never skips alternating vSync frames.
   const now = performance.now();
-  if (now - (milk._lastRender || 0) < minDt) return;
+  const hz = Math.min(Math.max(milk._refresh || 60, 30), 480);
+  const one = 1000 / hz;
+  const every = Math.max(1, Math.round(hz / (milk.quality === "high" ? 60 : 30)));
+  const stepMs = every * one;
+  if (now - (milk._lastRender || 0) < stepMs - one * 0.45) return;
   milk._lastRender = now;
   milk.vis.render();
   milkSampleWatch();   // sample right after render while the GL buffer is valid
@@ -20825,7 +20850,8 @@ function milkQualityApply(q) {
   if (milk._watch) milk._watch.settleAt = Math.max(milk._watch.settleAt || 0, performance.now() + 1000);   // resize clears the buffer: settle again
   if (milk.vis) {   // resize in place; never build a second visualizer on the same context
     const hi = milk.quality === "high";
-    milk.vis.setInternalMeshSize(hi ? 48 : 24, hi ? 36 : 18);
+    milk.vis.setInternalMeshSize(hi ? 48 : 32, hi ? 36 : 24);
+    if (typeof milk.vis.setOutputAA === "function") milk.vis.setOutputAA(hi);
     milkResize();
   }
 }
@@ -20959,6 +20985,7 @@ document.addEventListener("pointerdown", e => {
   if (milkBr.open && !e.target.closest("#milkBrowser,#milkHudBrowse,#milkBrowseBtn")) milkBrToggle(false);
 });
 window.addEventListener("resize", milkResize);
+if (window.visualViewport) window.visualViewport.addEventListener("resize", milkResize);
 
 milkRestore();
 milkFavsUnblock();   // migration + standing rule: favourites never sit on an auto list
