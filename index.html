@@ -68,6 +68,13 @@
   body.uiHidden #topbar, body.uiHidden #barDrawer { opacity: 0; transform: translateY(-14px); pointer-events: none; }
   body.uiHidden #hud { opacity: 0; transform: translateY(-20px); pointer-events: none; }
   body.uiHidden #library { opacity: 0; transform: translateX(-18px); pointer-events: none; }
+  /* Active gameplay performance: zero live GPU backdrop-filter blur passes over the 60fps canvas.
+     Paused / menu chrome keeps frosted glass; in-play HUD panels switch to crisp translucent fills. */
+  body.uiHidden :is(#topbar, #hud, #library, #libTab, #scoreBox, #sideLife, #sideBoard, #egGauge, #miniHud) {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  body.uiHidden #scoreBox { background: rgb(from var(--bg2) r g b / 0.86); }
   /* parked while the chrome is hidden in play: the song list (~9k nodes on a big library) skips style
      + layout, so a mid-song theme swap re-styles the visible play HUD only (it catches up when the
      chrome returns). Only the list: the toolbar above it stays focusable (Tab mid-song still walks
@@ -794,6 +801,8 @@
     text-shadow: 0 3px 14px rgba(0, 0, 0, 0.8);
     transition: opacity .3s;
     opacity: 0;
+    contain: style;
+    will-change: transform, opacity;
   }
   #judgeBox .jws { position: relative; display: inline-block; }
   #judgeBox .jwl { display: block; white-space: pre; paint-order: stroke fill; -webkit-text-stroke: 0 #000; padding: 0 .06em; }
@@ -866,7 +875,7 @@
      window is accent-tinted platinum (no fixed rainbow). --jc = tier colour. */
   #stage #judgeBox[data-fx] { --jt: color-mix(in oklab, var(--jc) 75%, var(--accent)); text-shadow: none !important;
     -webkit-text-stroke: 0 !important;
-    filter: drop-shadow(0 0 .16em rgb(from var(--jt) r g b / .8)) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)) !important; }
+    filter: drop-shadow(0 .05em .11em rgba(0, 0, 0, .92)) !important; }
   #stage #judgeBox[data-fx="W1"] { --jt: color-mix(in oklab, var(--accent) 50%, #eef8ff); }
   #stage #judgeBox[data-fx] .jw {
     position: relative; display: inline-block; padding: 0;   /* padding lives on .jwl so all 3 border layers align */
@@ -882,8 +891,8 @@
   #stage #judgeBox[data-fx].pop .jw { animation: judgeShine .45s ease-out .05s both; }
   #stage #judgeBox[data-fx="W1"].pop .jw { animation: judgeShine .8s linear infinite; }
   #stage #judgeBox[data-fx="W1"].hot .jw { animation-duration: .45s; }
-  #stage #judgeBox[data-fx="W1"].hot {   /* 20+ top-window hits in a row: hotter glow */
-    filter: drop-shadow(0 0 .1em #fff) drop-shadow(0 0 .3em rgb(from var(--jt) r g b / .95)) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)) !important;
+  #stage #judgeBox[data-fx="W1"].hot {   /* 20+ top-window hits in a row: hotter glow (single blur pass for 60fps smoothness) */
+    filter: drop-shadow(0 0 .22em rgb(from var(--jt) r g b / .95)) !important;
   }
   #stage #judgeBox[data-fx="W1"] .jw::after, #stage #judgeBox[data-fx="W1"] .jw::before, #stage #judgeBox[data-fx="W2"] .jw::after {
     content: "\2726"; display: block !important; position: absolute; font-size: .42em; line-height: 1;
@@ -895,7 +904,7 @@
   #stage #judgeBox[data-fx="W1"].pop { animation: judgeBurst .3s ease-out; }
   #stage #judgeBox[data-fx="W2"].pop { animation: judgeBounce .32s ease-out; }
   #stage #judgeBox[data-fx="W4"], #stage #judgeBox[data-fx="W5"] {
-    filter: brightness(.82) drop-shadow(0 0 .1em rgb(from var(--jt) r g b / .5)) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)) !important; }
+    filter: brightness(.82) drop-shadow(0 .05em .08em rgba(0, 0, 0, .88)) !important; }
   #stage #judgeBox[data-fx="W4"].pop, #stage #judgeBox[data-fx="W5"].pop { animation: judgeSettle .18s ease-out; }
   #stage #judgeBox[data-fx="W4"].pop .jw, #stage #judgeBox[data-fx="W5"].pop .jw, #stage #judgeBox[data-fx="Miss"].pop .jw { animation: none; }
   #stage #judgeBox[data-fx="Miss"] { filter: saturate(.6) brightness(.85) drop-shadow(0 .05em .07em rgba(0, 0, 0, .85)) !important; }
@@ -999,6 +1008,7 @@
     top: calc(30% + var(--judgeSize, 52px) * 1.2 + var(--judgeSubSize, 17px) + 12px);
     text-align: center; pointer-events: none;
     transform: skewX(var(--skew));
+    contain: style;
   }
   #comboBox .comboNum {
     font-family: var(--narrow);
@@ -1092,6 +1102,7 @@
   #results.on { display: flex; }
   #results .card {
     width: min(520px, 92%); padding: 24px 28px; max-height: min(96vh, calc(100% - 16px)); overflow-y: auto;   /* % = #results (the stage below the toolbar), not the window */
+    scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
     background: var(--panel); border: 1px solid var(--line-2);
     border-top: 2px solid var(--accent);
     border-radius: var(--r);
@@ -3219,11 +3230,15 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   html[data-panel="pso"] #hud #hBest b, html[data-panel="pso"] #results #rBoard b { color: #ffd866 !important; }
   /* play-mode HUD panels: translucent bevelled cobalt glass with upper photon sheen and crisp white-aqua rim */
   html[data-panel="pso"] #scoreBox, html[data-panel="pso"] #sideLife, html[data-panel="pso"] #sideBoard, html[data-panel="pso"] #egGauge {
-    background: color-mix(in srgb, var(--panel) 52%, transparent);
+    background: linear-gradient(180deg, rgba(18, 62, 138, .82), rgba(9, 26, 68, .88));
     backdrop-filter: blur(calc(var(--blur) * .6)) saturate(var(--sat));
     border: 1px solid rgb(206 240 255 / .72); border-radius: 14px;
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .46), inset 0 18px 18px -14px rgb(86 212 255 / .34),
                 inset 0 0 0 1px rgb(86 212 255 / .26), 0 8px 24px rgba(0, 0, 0, .28);
+  }
+  html[data-panel="pso"] body.uiHidden #scoreBox, html[data-panel="pso"] body.uiHidden #sideLife,
+  html[data-panel="pso"] body.uiHidden #sideBoard, html[data-panel="pso"] body.uiHidden #egGauge {
+    background: linear-gradient(180deg, rgba(16, 54, 122, .88), rgba(7, 22, 58, .92));
   }
   html[data-panel="pso"] #sideLife, html[data-panel="pso"] #sideBoard { padding: 10px 14px; }
   html[data-panel="pso"] #egGauge { padding: 6px 10px; }
@@ -5790,8 +5805,15 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.pickerOpen #quickDock,
   body.ghostMode #quickDock {
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transform: translateY(10px);
+    transition: opacity 220ms ease, transform 220ms ease, visibility 0s 220ms;
+  }
+  body.uiHidden .qdToggle,
+  body.uiHidden .qdDrawer {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
   .qdToggle {
     pointer-events: auto;
@@ -11994,7 +12016,8 @@ function _ebParseRgb(css) {
   m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(css);
   if (m) return [+m[1] | 0, +m[2] | 0, +m[3] | 0];
   try {
-    const c = _ebTmpCtx || (_ebTmpCtx = document.createElement("canvas").getContext("2d"));
+    if (!_ebTmpCtx) { const tc = document.createElement("canvas"); tc.width = tc.height = 1; _ebTmpCtx = tc.getContext("2d", { willReadFrequently: true }); }
+    const c = _ebTmpCtx;
     c.clearRect(0, 0, 1, 1); c.fillStyle = css; c.fillRect(0, 0, 1, 1);
     const d = c.getImageData(0, 0, 1, 1).data;
     return [d[0], d[1], d[2]];
@@ -12408,19 +12431,24 @@ function render(ts) {
     } else {
     const vPad = etU ? Math.min(24, laneW * 0.28) : laneW;
     const vx0 = x0 - laneW * 0.5 - vPad, vw = fieldW + vPad * 2, ef = etU ? vPad / vw : 0.14;
-    const gx = g.createLinearGradient(vx0, 0, vx0 + vw, 0);
-    gx.addColorStop(0, fc(0));
-    gx.addColorStop(ef, fc(0.55));
-    gx.addColorStop(1 - ef, fc(0.55));
-    gx.addColorStop(1, fc(0));
-    g.fillStyle = gx;
+    const lgCache = render._laneGrad || (render._laneGrad = { k: "", gx: null, gy: null });
+    const lgKey = [vx0 | 0, vw | 0, Math.round(ef * 1000), rev ? 1 : 0, recY | 0, noteSize | 0, SY | 0, FH | 0, fr, fg, fb, Math.round(lf * 1000)].join("|");
+    if (lgCache.k !== lgKey) {
+      const gx = g.createLinearGradient(vx0, 0, vx0 + vw, 0);
+      gx.addColorStop(0, fc(0));
+      gx.addColorStop(ef, fc(0.55));
+      gx.addColorStop(1 - ef, fc(0.55));
+      gx.addColorStop(1, fc(0));
+      const gy = rev
+        ? g.createLinearGradient(0, recY - noteSize * 2, 0, FH - SY)
+        : g.createLinearGradient(0, -SY, 0, recY + noteSize * 2);
+      if (rev) { gy.addColorStop(0, fc(0)); gy.addColorStop(1, fc(0.5)); }
+      else { gy.addColorStop(0, fc(0.5)); gy.addColorStop(1, fc(0)); }
+      lgCache.k = lgKey; lgCache.gx = gx; lgCache.gy = gy;
+    }
+    g.fillStyle = lgCache.gx;
     g.fillRect(vx0, -SY, vw, FH);
-    const gy = rev
-      ? g.createLinearGradient(0, recY - noteSize * 2, 0, FH - SY)
-      : g.createLinearGradient(0, -SY, 0, recY + noteSize * 2);
-    if (rev) { gy.addColorStop(0, fc(0)); gy.addColorStop(1, fc(0.5)); }
-    else { gy.addColorStop(0, fc(0.5)); gy.addColorStop(1, fc(0)); }
-    g.fillStyle = gy;
+    g.fillStyle = lgCache.gy;
     if (rev) g.fillRect(-SX, recY - noteSize * 2, FW, FH - SY - (recY - noteSize * 2));
     else g.fillRect(-SX, -SY, FW, SY + recY + noteSize * 2);
     if (world.mugen()) {   // a MUGEN stage (88) is busy pixel art: under the column (field + 16 px) a dark, theme-tinted panel, MG_PANEL_A with the strip
@@ -12991,21 +13019,29 @@ function judgeHouseFill(fx, color) {   // the house word's fill: null = flat var
 }
 function showJudgeText(text, color, sub, tier) {
   const j = app.judge, jb = ui.judgeBox;
-  jb.style.color = color;
+  const prevTier = jb.dataset.tier || "", prevFx = jb.dataset.fx || "", prevLook = jb.dataset.look || "";
+  const prevPop = jb.classList.contains("pop");
+  if (jb.style.color !== color) jb.style.color = color;
   // judgment styles (mods.judgeFx): classic = bare tier-colour word (the
   // original look); stepgen = the chrome gradient single span (no border);
   // border / gloss = the double-border stack, gloss adds the arcade sheen.
   j.w1Streak = tier === "W1" ? (j.w1Streak || 0) + 1 : 0;
   clearTimeout(showJudgeText._fx);
-  jb.textContent = "";
-  if (tier) jb.dataset.tier = tier; else delete jb.dataset.tier;   // theme hook (#judgeBox[data-tier], any judge style)
+  if (tier) { if (jb.dataset.tier !== tier) jb.dataset.tier = tier; } else delete jb.dataset.tier;   // theme hook (#judgeBox[data-tier], any judge style)
   tfxJudge(jb, tier);   // theme entrance preset hook (37)
   const fx = mods.judgeFx;
   if (fx === "stepgen" && tier) {
-    delete jb.dataset.look;
-    jb.dataset.fx = tier; jb.style.setProperty("--jc", color);
-    const w = document.createElement("span"); w.className = "jw"; w.textContent = text; jb.appendChild(w);
-    if (mods.judgeColors === "palette") jb.dataset.pal = ""; else delete jb.dataset.pal;
+    if (prevLook) delete jb.dataset.look;
+    if (jb.dataset.fx !== tier) jb.dataset.fx = tier;
+    jb.style.setProperty("--jc", color);
+    const ch = jb.firstElementChild;
+    if (jb.childNodes.length === 1 && ch && ch.className === "jw") {
+      if (ch.textContent !== text) ch.textContent = text;
+    } else {
+      jb.textContent = "";
+      const w = document.createElement("span"); w.className = "jw"; w.textContent = text; jb.appendChild(w);
+    }
+    if (mods.judgeColors === "palette") { if (!("pal" in jb.dataset)) jb.dataset.pal = ""; } else delete jb.dataset.pal;
     jb.classList.toggle("hot", j.w1Streak >= 20);
   } else if (judgeHouse()) {
     // the house judgment (01-base.css "the house judgment"): a theme with no font part draws every
@@ -13013,19 +13049,30 @@ function showJudgeText(text, color, sub, tier) {
     // behind the fill (.jhw); gloss / stepgen light the fill with a baked gradient (a var() inside a
     // background-clip:text gradient fails to paint in Chrome, see gloss below)
     jb.style.setProperty("--jc", color);
-    const st = document.createElement("span"); st.className = "jh";
-    for (const cls of fx === "border" ? ["jhr", "jhl"] : ["jhl"]) {
-      const s = document.createElement("span"); s.className = cls; s.textContent = text; s.setAttribute("aria-hidden", "true"); st.appendChild(s);
-    }
-    const w = document.createElement("span"); w.className = "jhw"; w.textContent = text;
+    const needBorder = fx === "border";
     const bg = judgeHouseFill(fx, color);
-    if (bg) { w.classList.add("jhg"); w.style.backgroundImage = bg; }
-    st.appendChild(w); jb.appendChild(st);
-    jb.dataset.look = fx;
+    const st0 = jb.childNodes.length === 1 && jb.firstElementChild && jb.firstElementChild.className === "jh" ? jb.firstElementChild : null;
+    if (st0 && st0.childElementCount === (needBorder ? 3 : 2)) {
+      const kids = st0.children;
+      for (let i = 0; i < kids.length; i++) if (kids[i].textContent !== text) kids[i].textContent = text;
+      const w = kids[kids.length - 1];
+      if (bg) { w.classList.add("jhg"); if (w.style.backgroundImage !== bg) w.style.backgroundImage = bg; }
+      else { w.classList.remove("jhg"); if (w.style.backgroundImage) w.style.backgroundImage = ""; }
+    } else {
+      jb.textContent = "";
+      const st = document.createElement("span"); st.className = "jh";
+      for (const cls of needBorder ? ["jhr", "jhl"] : ["jhl"]) {
+        const s = document.createElement("span"); s.className = cls; s.textContent = text; s.setAttribute("aria-hidden", "true"); st.appendChild(s);
+      }
+      const w = document.createElement("span"); w.className = "jhw"; w.textContent = text;
+      if (bg) { w.classList.add("jhg"); w.style.backgroundImage = bg; }
+      st.appendChild(w); jb.appendChild(st);
+    }
+    if (jb.dataset.look !== fx) jb.dataset.look = fx;
     delete jb.dataset.fx; delete jb.dataset.pal; jb.classList.remove("hot");
   } else if (fx === "classic") {
     delete jb.dataset.look;
-    jb.textContent = text;
+    if (jb.childElementCount || jb.textContent !== text) jb.textContent = text;
     delete jb.dataset.fx; jb.classList.remove("hot");
   } else {
     /* border = the 3-span double-border stack (D, 2026-10-23). gloss = a
@@ -13034,38 +13081,71 @@ function showJudgeText(text, color, sub, tier) {
        spans mutes the fill in Chrome (measured 2026-10-24 - gold #ffd733
        rendered pink-grey), so the two styles never share a stack. */
     if (fx === "border") {
-      const st = document.createElement("span"); st.className = "jws";
       jb.style.setProperty("--jc", color);   // hairlines derive from the tier colour
-      for (const cls of ["jwb", "jwm"]) {
-        const s = document.createElement("span"); s.className = "jwl " + cls; s.textContent = text;
-        st.appendChild(s);
+      const st0 = jb.childNodes.length === 1 && jb.firstElementChild && jb.firstElementChild.className === "jws" ? jb.firstElementChild : null;
+      if (st0 && st0.childElementCount === 3) {
+        const kids = st0.children;
+        for (let i = 0; i < 3; i++) if (kids[i].textContent !== text) kids[i].textContent = text;
+      } else {
+        jb.textContent = "";
+        const st = document.createElement("span"); st.className = "jws";
+        for (const cls of ["jwb", "jwm"]) {
+          const s = document.createElement("span"); s.className = "jwl " + cls; s.textContent = text;
+          st.appendChild(s);
+        }
+        const f = document.createElement("span"); f.className = "jwl jwf"; f.textContent = text; st.appendChild(f);
+        jb.appendChild(st);
       }
-      const f = document.createElement("span"); f.className = "jwl jwf"; f.textContent = text; st.appendChild(f);
-      jb.appendChild(st);
     } else {   // gloss
       jb.style.setProperty("--jc", color);   // hairline derives from it
-      const g = document.createElement("span"); g.className = "jwl jwgf"; g.textContent = text;
-      // the fill colour is BAKED into the gradient, not var(--jc): a var()
-      // inside a background-clip:text gradient fails to paint in Chrome
-      // (measured 2026-10-24 - sheen layers drew, the fill layer did not)
-      g.style.backgroundImage =
+      const bg =
         "linear-gradient(0deg, rgba(0,0,0,.14) 0%, rgba(0,0,0,0) 14%)," +
         "linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,.28) 28%," +
         " rgba(255,255,255,.10) 40%, rgba(255,255,255,0) 42%)," +
         "linear-gradient(180deg, " + color + " 0%, " + color + " 100%)";
-      jb.appendChild(g);
+      const g0 = jb.childNodes.length === 1 && jb.firstElementChild && jb.firstElementChild.className === "jwl jwgf" ? jb.firstElementChild : null;
+      if (g0) {
+        if (g0.textContent !== text) g0.textContent = text;
+        if (g0.style.backgroundImage !== bg) g0.style.backgroundImage = bg;
+      } else {
+        jb.textContent = "";
+        const g = document.createElement("span"); g.className = "jwl jwgf"; g.textContent = text;
+        // the fill colour is BAKED into the gradient, not var(--jc): a var()
+        // inside a background-clip:text gradient fails to paint in Chrome
+        // (measured 2026-10-24 - sheen layers drew, the fill layer did not)
+        g.style.backgroundImage = bg;
+        jb.appendChild(g);
+      }
     }
     delete jb.dataset.fx; jb.classList.remove("hot"); delete jb.dataset.look;
   }
   ui.judgeBox.style.opacity = "1";
-  ui.judgeSub.textContent = sub || "";
-  const el = /^(early|fast)/i.test(sub || "") ? "early" : /^(late|slow)/i.test(sub || "") ? "late" : "";
-  if (el) ui.judgeSub.dataset.el = el; else delete ui.judgeSub.dataset.el;   // the house line's cool / warm hint (01)
+  const subTxt = sub || "";
+  if (ui.judgeSub.textContent !== subTxt) ui.judgeSub.textContent = subTxt;
+  const el = /^(early|fast)/i.test(subTxt) ? "early" : /^(late|slow)/i.test(subTxt) ? "late" : "";
+  if (el) { if (ui.judgeSub.dataset.el !== el) ui.judgeSub.dataset.el = el; } else delete ui.judgeSub.dataset.el;   // the house line's cool / warm hint (01)
   ui.judgeSub.style.opacity = sub ? "1" : "0";
-  ui.judgeBox.classList.remove("pop");    // retrigger the zoom-pop
-  void ui.judgeBox.offsetWidth;
-  judgeFit(jb);
-  ui.judgeBox.classList.add("pop");
+  // Retrigger the zoom-pop without forcing a synchronous document layout reflow on every note hit:
+  // when .pop is already active, restart running CSS animations directly via Web Animations API.
+  const fitHit = judgeFitCached(jb, text, tier);
+  if (prevPop && fitHit && typeof jb.getAnimations === "function") {
+    const sameAnim = prevTier === (jb.dataset.tier || "") && prevFx === (jb.dataset.fx || "") && prevLook === (jb.dataset.look || "");
+    if (sameAnim) {
+      const anims = jb.getAnimations({ subtree: true });
+      for (let i = 0; i < anims.length; i++) {
+        try { anims[i].currentTime = 0; anims[i].play(); } catch (e) {}
+      }
+    }
+  } else {
+    ui.judgeBox.classList.remove("pop");
+    if (!fitHit) {
+      void ui.judgeBox.offsetWidth;
+      judgeFit(jb, text, tier);
+    } else if (prevPop) {
+      void ui.judgeBox.offsetWidth;
+    }
+    ui.judgeBox.classList.add("pop");
+  }
   if (typeof liteJudgeFit === "function") liteJudgeFit(jb);   // phone lite: the same fit held at the pop's peak (92)
   clearTimeout(showJudgeText._t);
   showJudgeText._t = setTimeout(() => { ui.judgeBox.style.opacity = "0"; ui.judgeSub.style.opacity = "0"; }, 450);
@@ -13084,7 +13164,29 @@ function showJudgeText(text, color, sub, tier) {
 // rest (the pop is off, layout was just forced above), scaled with the individual `scale` property round the box's
 // centre, so a theme's transform / entrance keyframes and font-size rules stay untouched. 1 = no change.
 const JUDGE_FIT_PAD = 0.12;
-function judgeFit(jb) {
+const _judgeFitCache = new Map();
+function judgeFitKey(jb, text, tier) {
+  const pal = typeof curPalette === "string" ? curPalette : "";
+  const fnt = document.documentElement.dataset.font || "";
+  const fl = document.body.classList.contains("phonePortrait") ? "P" : "D";
+  const fw = app.layout ? Math.round(app.layout.fieldW || 0) : 0;
+  return pal + "|" + fnt + "|" + fl + "|" + innerWidth + "|" + fw + "|" + (mods.judgeFx || "") + "|" + (tier || jb.dataset.tier || "") + "|" + (text != null ? text : jb.textContent || "");
+}
+function judgeFitClear() { _judgeFitCache.clear(); }
+addEventListener("resize", judgeFitClear, { passive: true });
+function judgeFitCached(jb, text, tier) {
+  const key = judgeFitKey(jb, text, tier), hit = _judgeFitCache.get(key);
+  if (!hit) return false;
+  if (hit.k < 0.999) {
+    const s = hit.k.toFixed(3);
+    if (jb.style.scale !== s) jb.style.scale = s;
+  } else if (jb.style.scale) {
+    jb.style.scale = "";
+  }
+  judgeFit.ink = hit.ink;
+  return true;
+}
+function judgeFit(jb, text, tier) {
   if (jb.style.scale) jb.style.scale = "";
   let l = 1e9, r = -1e9, t = 1e9, b = -1e9, fs = 0;
   const tw = document.createTreeWalker(jb, NodeFilter.SHOW_TEXT);
@@ -13102,7 +13204,10 @@ function judgeFit(jb) {
   if (r + pad > W - 8 && (r + pad) - bx > 0) k = Math.min(k, (W - 8 - bx) / ((r + pad) - bx));
   k = Math.max(0.3, k);
   if (k < 0.999) jb.style.scale = k.toFixed(3); else k = 1;
-  judgeFit.ink = [bx + (l - bx) * k, by + (t - by) * k, bx + (r - bx) * k, by + (b - by) * k];   // the word's ink at rest, as drawn
+  const ink = [bx + (l - bx) * k, by + (t - by) * k, bx + (r - bx) * k, by + (b - by) * k];   // the word's ink at rest, as drawn
+  judgeFit.ink = ink;
+  if (_judgeFitCache.size > 64) _judgeFitCache.clear();
+  _judgeFitCache.set(judgeFitKey(jb, text, tier), { k, ink });
   return k;
 }
 // the combo counter: the number shows from 4; mile = the milestone pop (100, 250, 500, 1000 ...).
@@ -13110,14 +13215,30 @@ function judgeFit(jb) {
 // combo, 0 included, never changed); the next judgment rebuilds the counter as usual
 function comboRender(n, mile, force) {
   const bestOnce = practice.on && practice._popRender === MS.run;
-  ui.comboBox.innerHTML = n >= 4 || force
-    ? `<div class="comboNum${mile ? " mileNum" : ""}${bestOnce ? " bestOnce" : ""}">${n}</div><div class="comboLbl">COMBO</div>` : "";
+  const cb = ui.comboBox;
+  if (n >= 4 || force) {
+    let numEl = comboRender._num, lblEl = comboRender._lbl;
+    if (!numEl || numEl.parentNode !== cb || !lblEl || lblEl.parentNode !== cb) {
+      cb.textContent = "";
+      numEl = document.createElement("div"); numEl.className = "comboNum";
+      lblEl = document.createElement("div"); lblEl.className = "comboLbl"; lblEl.textContent = "COMBO";
+      cb.appendChild(numEl); cb.appendChild(lblEl);
+      comboRender._num = numEl; comboRender._lbl = lblEl;
+    }
+    const s = String(n);
+    if (numEl.textContent !== s) numEl.textContent = s;
+    const cls = "comboNum" + (mile ? " mileNum" : "") + (bestOnce ? " bestOnce" : "");
+    if (numEl.className !== cls) numEl.className = cls;
+  } else if (cb.firstChild) {
+    cb.textContent = "";
+    comboRender._num = null; comboRender._lbl = null;
+  }
   if (bestOnce) practice._popRender = -1;   // the next combo number is a new element, but not a new celebration
   if (mile) {   // major milestone pop
-    ui.comboBox.classList.remove("milestone"); void ui.comboBox.offsetWidth;
-    ui.comboBox.classList.add("milestone");
+    cb.classList.remove("milestone"); void cb.offsetWidth;
+    cb.classList.add("milestone");
     clearTimeout(comboRender._t);
-    comboRender._t = setTimeout(() => ui.comboBox.classList.remove("milestone"), 1500);
+    comboRender._t = setTimeout(() => cb.classList.remove("milestone"), 1500);
   }
 }
 // A tap judged under the active rule set: j = judgment row, ms = signed
@@ -23838,7 +23959,16 @@ function eggToastClear() {
   el.classList.remove("on");
   el.hidden = true;
 }
-if (typeof onPaletteSwap === "function") onPaletteSwap(() => eggToastClear());
+const _THEME_RES_CLEAN_SEL = ".kofCard, .kofPerfect, .sfCard, .sfPerfect, .mgCard, .mgStamp, .tcScroll, .tcSeal, .jsrfSticker, .jsrfTally, .jsrfStamp, .jsrfShout, .khCard, .ptCard, .ptFinale, .gmCard, .gmEncore, .bjCard, .gtCard, .xmWrap, .xmGift, .dcFiles, .dcMemBar, .gbpLevel, #ckCardCv, #ckFoot, #rPsoLoot, #rMvc2Cont";
+if (typeof onPaletteSwap === "function") onPaletteSwap(() => {
+  eggToastClear();
+  if (typeof judgeFitClear === "function") judgeFitClear();
+  const card = document.querySelector("#results .card");
+  if (card) {
+    card.querySelectorAll(_THEME_RES_CLEAN_SEL).forEach(e => e.remove());
+    card.classList.remove("xmCardGift");
+  }
+});
 function eggToastShow(text) {
   if (liteOn()) return;
   const gEl = eggGauge.el;
@@ -24921,7 +25051,7 @@ function nsDrawMineBase(g, x, y, size, active) {
  * Reduce flashing: no brightness pulses at all - beat amplitude is forced
  * to 0, only the slow drift stays (BT.1702: the scene adds no luminance
  * swing >= 10%; the smoke legs measure it). */
-const scene = { cv: null, g: null, stage: false, spec: null, t0: performance.now(), on: false, last: 0, fps: 30, acc: 0, lum: null, frame: 0, emaMs: 0 };
+const scene = { cv: null, g: null, stage: false, spec: null, t0: performance.now(), on: false, last: 0, fps: 30, acc: 0, lum: null, frame: 0, emaMs: 0, hiFps: true };
 const SCENE_EASE = ["linear", "sine", "hold"];
 // A MUGEN stage replaces backdrop layers only. These are the older scene kinds that draw
 // cast pieces / milestone set pieces / stickers; newer themes use *-front or *-crew.
@@ -25047,13 +25177,20 @@ function sceneFrame(t, now, dtMs) {
   const want = sceneWant(), stage = want && mugenOwnsScene();
   if (want !== scene.on || stage !== scene.stage) sceneSync();   // a backdrop / stage came or went
   if (!scene.on) return;
-  // Adaptive scene cadence: 60 fps when frames are cheap (<4ms) so 120Hz LTPO phones don't
-  // downclock to 60Hz due to a 30fps surface; automatically drops back to 30 fps if a theme runs heavy.
+  // Adaptive scene cadence: run at smooth 60 fps when scene paint stays light, with hysteresis
+  // (drop to 30 fps only above 10.5 ms EMA; return to 60 fps below 6.5 ms) and phase-tolerant
+  // pacing (step - 2.5 ms) so 60 Hz displays never skip alternating vSync frames.
   scene.acc += dtMs;
-  const targetFps = (typeof mods === "object" && mods && !mods.reduceFlash && !mods.fps && (scene.emaMs || 0) < 4.5) ? 60 : scene.fps;
+  const allow60 = typeof mods === "object" && mods && !mods.reduceFlash && !mods.fps;
+  if (allow60) {
+    if (scene.hiFps && scene.emaMs > 10.5) scene.hiFps = false;
+    else if (!scene.hiFps && scene.emaMs < 6.5) scene.hiFps = true;
+  }
+  const targetFps = allow60 && scene.hiFps ? 60 : scene.fps;
   const step = 1000 / targetFps;
-  if (scene.acc < step) return;
-  const dt = scene.acc / 1000; scene.acc = 0;
+  if (scene.acc < step - 2.5) return;
+  const dt = Math.min(0.1, scene.acc / 1000);
+  scene.acc = scene.acc >= step ? Math.min(step * 0.5, scene.acc - step) : 0;
   const _scT0 = performance.now();
   scene.frame++;
   const g = scene.g, w = innerWidth, h = innerHeight, dpr = Math.min(2, DPR);
@@ -25094,7 +25231,8 @@ function sceneFrame(t, now, dtMs) {
   }
   g.globalAlpha = 1;
   const _scDt = performance.now() - _scT0;
-  scene.emaMs = scene.emaMs ? scene.emaMs * 0.85 + _scDt * 0.15 : _scDt;
+  // Ignore cold-cache first 2 frames after swap so one-time art generation doesn't lock a theme to 30 fps
+  if (scene.frame > 2) scene.emaMs = scene.emaMs ? scene.emaMs * 0.85 + _scDt * 0.15 : _scDt;
 }
 function sceneLayerDraw(g, L, w, h, el, env) {
   const drw = L && _sceneDrawers[L.kind];
@@ -25144,7 +25282,10 @@ function sceneLayerDraw(g, L, w, h, el, env) {
 }
 
 const _sceneFieldCache = Object.create(null);
-onPaletteSwap(() => { for (const k of Object.keys(_sceneFieldCache)) delete _sceneFieldCache[k]; });
+onPaletteSwap(() => {
+  for (const k of Object.keys(_sceneFieldCache)) delete _sceneFieldCache[k];
+  scene.emaMs = 0; scene.acc = 0; scene.hiFps = true; scene.frame = 0;
+});
 (bg._hooks || (bg._hooks = [])).push(sceneSync);
 function sceneFieldX(pad, opts) {
   const p = pad || 0, ttl = opts && opts.ttl != null ? opts.ttl : 300;
@@ -29888,14 +30029,31 @@ function setupPad(code) {
     g.lineWidth = Math.max(1, unit);
     g.beginPath(); g.moveTo(0, hor + 0.5); g.lineTo(w, hor + 0.5); g.stroke();
 
+    // Cached radial glow sprites avoid ~20 createRadialGradient allocations per frame in drawGarden
+    const sakGlow = kind => {
+      if (sak.cache[kind]) return sak.cache[kind];
+      const S = 64, c = mkcv(S, S), q = c.getContext("2d"), m = S / 2;
+      const rg = q.createRadialGradient(m, m, 0, m, m, m);
+      if (kind === "glowAmber") {
+        rg.addColorStop(0, "rgba(255,222,148,0.85)");
+        rg.addColorStop(0.45, "rgba(255,166,98,0.32)");
+        rg.addColorStop(1, "rgba(255,140,80,0)");
+      } else {
+        rg.addColorStop(0, "rgba(255,244,174,0.95)");
+        rg.addColorStop(1, "rgba(255,200,110,0)");
+      }
+      q.fillStyle = rg; q.fillRect(0, 0, S, S);
+      return (sak.cache[kind] = c);
+    };
+    const gAmber = sakGlow("glowAmber"), gFf = sakGlow("glowFf");
+
     // Pagoda glowing shoji lattice windows (warms cleanly with stage progress)
     const shojiA = 0.48 + 0.44 * bloom;
     for (const tr of G.tiers) {
-      const hg = g.createRadialGradient(tr.x, tr.y + 4 * unit, 0, tr.x, tr.y + 4 * unit, tr.w * 0.55);
-      hg.addColorStop(0, `rgba(255,210,130,${(0.32 * shojiA).toFixed(3)})`);
-      hg.addColorStop(1, "rgba(255,180,100,0)");
-      g.fillStyle = hg;
-      g.beginPath(); g.arc(tr.x, tr.y + 4 * unit, tr.w * 0.55, 0, TAU); g.fill();
+      const r = tr.w * 0.55;
+      g.globalAlpha = L.alpha * 0.36 * shojiA;
+      g.drawImage(gAmber, tr.x - r, tr.y + 4 * unit - r, r * 2, r * 2);
+      g.globalAlpha = L.alpha;
       g.fillStyle = `rgba(255,214,138,${shojiA.toFixed(3)})`;
       g.fillRect(tr.x - tr.w * 0.22, tr.y + 2 * unit, tr.w * 0.16, 7 * unit);
       g.fillRect(tr.x + tr.w * 0.06, tr.y + 2 * unit, tr.w * 0.16, 7 * unit);
@@ -29904,12 +30062,10 @@ function setupPad(code) {
     // Twin stone Toro lanterns ignite softly from Stage >= 1
     const toroGlow = clamp((sak.bloomF - 0.35) / 1.1, 0.18, 1);
     for (const tp of G.toroPos) {
-      const tg = g.createRadialGradient(tp.x, tp.y, 0, tp.x, tp.y, 18 * unit);
-      tg.addColorStop(0, `rgba(255,222,148,${(0.75 * toroGlow).toFixed(3)})`);
-      tg.addColorStop(0.5, `rgba(255,156,92,${(0.24 * toroGlow).toFixed(3)})`);
-      tg.addColorStop(1, "rgba(255,140,80,0)");
-      g.fillStyle = tg;
-      g.beginPath(); g.arc(tp.x, tp.y, 18 * unit, 0, TAU); g.fill();
+      const r = 18 * unit;
+      g.globalAlpha = L.alpha * 0.85 * toroGlow;
+      g.drawImage(gAmber, tp.x - r, tp.y - r, r * 2, r * 2);
+      g.globalAlpha = L.alpha;
       g.fillStyle = `rgba(255,234,174,${(0.92 * toroGlow).toFixed(3)})`;
       g.fillRect(tp.x - 2.4 * G.ts, tp.y - 2.4 * G.ts, 4.8 * G.ts, 4.8 * G.ts);
     }
@@ -29964,12 +30120,9 @@ function setupPad(code) {
         const [fx, fy] = pts[i];
         const lx = fx * w + Math.sin(t * 0.25 + i * 1.8) * 10 * unit;
         const ly = fy * h + Math.cos(t * 0.45 + i * 1.3) * 2 * unit;
-        const ls = (6.5 + (i % 2) * 1.4) * unit;
-        const hg = g.createRadialGradient(lx, ly - ls * 0.4, 0, lx, ly - ls * 0.4, ls * 3.2);
-        hg.addColorStop(0, `rgba(255,212,136,${(0.45 * lanA).toFixed(3)})`);
-        hg.addColorStop(1, "rgba(255,150,90,0)");
-        g.fillStyle = hg;
-        g.beginPath(); g.arc(lx, ly - ls * 0.4, ls * 3.2, 0, TAU); g.fill();
+        const ls = (6.5 + (i % 2) * 1.4) * unit, r = ls * 3.2;
+        g.globalAlpha = L.alpha * 0.52 * lanA;
+        g.drawImage(gAmber, lx - r, ly - ls * 0.4 - r, r * 2, r * 2);
         g.globalAlpha = L.alpha * lanA;
         g.fillStyle = "#1b0d1b";
         g.fillRect(lx - ls * 0.72, ly, ls * 1.44, ls * 0.24);
@@ -30001,18 +30154,16 @@ function setupPad(code) {
     }
 
     // Gentle fireflies in left sanctuary woods & right shoreline reeds
-    const ffCount = 6 + Math.round(bloom * 6);
+    const ffCount = 6 + Math.round(bloom * 6), ffR = 8.5 * unit;
     for (let i = 0; i < ffCount; i++) {
       const left = (i & 1) === 0;
       const fx = (left ? 0.04 + ((i * 29) % 18) * 0.01 : 0.78 + ((i * 37) % 19) * 0.01) * w + Math.sin(t * 0.65 + i * 2.1) * 14 * unit;
       const fy = h * (0.58 + ((i * 19) % 23) * 0.01) + Math.cos(t * 0.55 + i * 1.7) * 8 * unit;
       const fa = rf ? 0.48 : 0.28 + 0.42 * Math.abs(Math.sin(t * 0.8 + i * 1.9));
-      const gr = g.createRadialGradient(fx, fy, 0, fx, fy, 8.5 * unit);
-      gr.addColorStop(0, `rgba(255,244,174,${fa.toFixed(3)})`);
-      gr.addColorStop(1, "rgba(255,200,110,0)");
-      g.fillStyle = gr;
-      g.beginPath(); g.arc(fx, fy, 8.5 * unit, 0, TAU); g.fill();
+      g.globalAlpha = L.alpha * fa;
+      g.drawImage(gFf, fx - ffR, fy - ffR, ffR * 2, ffR * 2);
     }
+    g.globalAlpha = L.alpha;
   }
 
   /* ---- curved gnarled branches, 3-tone blossom clusters & attached lanterns ---- */
@@ -30082,7 +30233,7 @@ function setupPad(code) {
     }
     let c = G.bloom.get(which);
     if (c) return c;
-    if (G.bloom.size >= 3) G.bloom.delete(G.bloom.keys().next().value);
+    if (G.bloom.size >= 6) G.bloom.delete(G.bloom.keys().next().value);
     c = mkcv(G.bw, G.bh);
     const g = c.getContext("2d"), n = Math.round(G.spots.length * BLOOM_SHARE[which]);
     const tints = near
@@ -35233,52 +35384,71 @@ var DIS_BAKED = /* @dis-baked-begin */{"file":"stepgen/infer/decode.py","sha":"2
     }
     g.stroke();
 
-    // Data packets gliding along perspective floor rails (deterministic under calm)
+    // Data packets gliding along perspective floor rails (batched into 2 path strokes, zero per-packet strings)
     g.lineCap = "round";
+    g.lineWidth = Math.max(1.4, unit * 1.6);
     const pktScroll = rf ? 0 : (t * 0.42 + (boost ? t * 0.55 : 0));
-    for (let i = 0; i < HTP_PACKETS.length; i++) {
-      const [px, z0, v, hue] = HTP_PACKETS[i];
-      const pz = 2300 - ((z0 + pktScroll * v) % 2150);
-      if (pz < 150) continue;
-      const pa = P(px, 0, pz), pb = P(px, 0, pz + 95);
-      g.strokeStyle = `hsla(${hue},100%,65%,${rf ? 0.55 : 0.78})`;
-      g.lineWidth = Math.min(3, Math.max(1, 2400 / pz * 0.25));
-      g.beginPath(); g.moveTo(pa[0], pa[1]); g.lineTo(pb[0], pb[1]); g.stroke();
+    const pktA = rf ? 0.55 : 0.78;
+    for (let pass = 0; pass < 2; pass++) {
+      g.strokeStyle = pass === 0 ? `rgba(56,245,255,${pktA})` : `rgba(255,79,216,${pktA})`;
+      g.beginPath();
+      for (let i = 0; i < HTP_PACKETS.length; i++) {
+        const [px, z0, v, hue] = HTP_PACKETS[i];
+        if ((hue < 250) !== (pass === 0)) continue;
+        const pz = 2300 - ((z0 + pktScroll * v) % 2150);
+        if (pz < 150) continue;
+        const invA = f / pz, invB = f / (pz + 95);
+        g.moveTo(cx + (px - camX) * invA, cy + camY * invA);
+        g.lineTo(cx + (px - camX) * invB, cy + camY * invB);
+      }
+      g.stroke();
     }
     g.restore();
 
-    // 4. Flanking 3D cyberspace towers with cached offscreen code textures (zero per-frame font raster churn)
-    const vis = HTP.towers
-      .map(o => ({ o, z: ((o.z - HTP.z) % LSPAN + LSPAN) % LSPAN }))
-      .filter(v => v.z > 32 && v.z < 2400)
-      .sort((a, b) => b.z - a.z);
+    // 4. Flanking 3D cyberspace towers with cached offscreen code textures (zero per-frame array/object churn)
+    const vis = HTP._vis || (HTP._vis = []);
+    let vn = 0;
+    const towers = HTP.towers;
+    for (let i = 0; i < towers.length; i++) {
+      const o = towers[i], z = ((o.z - HTP.z) % LSPAN + LSPAN) % LSPAN;
+      if (z > 32 && z < 2400) {
+        let e = vis[vn];
+        if (!e) vis[vn] = e = { o: null, z: 0 };
+        e.o = o; e.z = z; vn++;
+      }
+    }
+    vis.length = vn;
+    vis.sort((a, b) => b.z - a.z);
     const codeShift = Math.floor((t * 26) % 128);
-    for (const { o, z } of vis) {
+    for (let vi = 0; vi < vn; vi++) {
+      const o = vis[vi].o, z = vis[vi].z;
       const x0 = o.x - o.w * 0.5, x1 = o.x + o.w * 0.5, fade = Math.min(1, (2400 - z) / 620);
-      const q = pts => {
-        g.beginPath();
-        pts.forEach(([px, py, pz], i) => {
-          const [sx, sy] = P(px, py, pz);
-          i ? g.lineTo(sx, sy) : g.moveTo(sx, sy);
-        });
-        g.closePath();
-      };
+      const inv0 = f / z, inv1 = f / (z + o.d);
+      const sx0 = cx + (x0 - camX) * inv0, sx1 = cx + (x1 - camX) * inv0;
+      const syBot0 = cy + camY * inv0, syTop0 = cy - (o.h - camY) * inv0;
       const inner = o.x < 0 ? x1 : x0;
-      const edgeCol = `hsla(${o.hue},100%,62%,${(0.84 * fade).toFixed(2)})`;
-      q([[inner, 0, z], [inner, o.h, z], [inner, o.h, z + o.d], [inner, 0, z + o.d]]);
-      g.fillStyle = `rgba(4,10,24,${(0.92 * fade).toFixed(2)})`; g.fill();
+      const sxIn0 = o.x < 0 ? sx1 : sx0;
+      const sxIn1 = cx + (inner - camX) * inv1, syBot1 = cy + camY * inv1, syTop1 = cy - (o.h - camY) * inv1;
+      const fa = Math.round(fade * 20) / 20;
+      const edgeCol = o.hue < 250 ? `rgba(56,245,255,${(0.84 * fa).toFixed(2)})` : `rgba(255,79,216,${(0.84 * fa).toFixed(2)})`;
+      g.beginPath();
+      g.moveTo(sxIn0, syBot0); g.lineTo(sxIn0, syTop0); g.lineTo(sxIn1, syTop1); g.lineTo(sxIn1, syBot1);
+      g.closePath();
+      g.fillStyle = `rgba(4,10,24,${(0.92 * fa).toFixed(2)})`; g.fill();
       g.strokeStyle = edgeCol; g.lineWidth = 1; g.stroke();
 
-      q([[x0, 0, z], [x0, o.h, z], [x1, o.h, z], [x1, 0, z]]);
-      g.fillStyle = `rgba(6,14,32,${(0.95 * fade).toFixed(2)})`; g.fill();
+      g.beginPath();
+      g.moveTo(sx0, syBot0); g.lineTo(sx0, syTop0); g.lineTo(sx1, syTop0); g.lineTo(sx1, syBot0);
+      g.closePath();
+      g.fillStyle = `rgba(6,14,32,${(0.95 * fa).toFixed(2)})`; g.fill();
       g.strokeStyle = edgeCol; g.lineWidth = 1.4; g.stroke();
 
-      const [ax, ay] = P(x0, o.h, z), [bx, by] = P(x1, 0, z), fw = bx - ax, fh = by - ay;
+      const fw = sx1 - sx0, fh = syBot0 - syTop0;
       if (fw > 16 && fh > 16 && z < 1550) {
         const tex = htpCodeTex(o.hue, o.rows);
         const srcH = Math.min(tex.height - codeShift, Math.max(48, Math.round(fh / Math.max(16, fw) * tex.width)));
         g.globalAlpha = L.alpha * 0.8 * fade;
-        g.drawImage(tex, 0, codeShift, tex.width, Math.max(24, srcH), ax + 2, ay + 2, fw - 4, fh - 4);
+        g.drawImage(tex, 0, codeShift, tex.width, Math.max(24, srcH), sx0 + 2, syTop0 + 2, fw - 4, fh - 4);
         g.globalAlpha = L.alpha;
       }
     }
@@ -35321,18 +35491,23 @@ var DIS_BAKED = /* @dis-baked-begin */{"file":"stepgen/infer/decode.py","sha":"2
           g.fillRect(Math.round(x0 + lw * i) - 0.5, top, 1, h);
         }
       }
-      const rgL = g.createLinearGradient(0, top, 0, bot);
-      rgL.addColorStop(0, "rgba(56,245,255,0)");
-      rgL.addColorStop(0.1, "rgba(56,245,255,0.88)");
-      rgL.addColorStop(1, lv >= 4 ? "rgba(255,79,216,0.88)" : "rgba(56,245,255,0.72)");
-      g.fillStyle = rgL; g.fillRect(x0, top, 2, h); g.fillRect(x1 - 2, top, 2, h);
+      const oc = HTP._ovG || (HTP._ovG = { k: "", rgL: null, hg: null });
+      const ok = [top | 0, bot | 0, x0 | 0, x1 | 0, ry | 0, lv >= 4 ? 1 : 0].join("|");
+      if (oc.k !== ok) {
+        const rgL = g.createLinearGradient(0, top, 0, bot);
+        rgL.addColorStop(0, "rgba(56,245,255,0)");
+        rgL.addColorStop(0.1, "rgba(56,245,255,0.88)");
+        rgL.addColorStop(1, lv >= 4 ? "rgba(255,79,216,0.88)" : "rgba(56,245,255,0.72)");
+        const hg = g.createLinearGradient(x0, ry, x1, ry);
+        hg.addColorStop(0, "rgba(56,245,255,0.72)");
+        hg.addColorStop(0.5, "rgba(255,79,216,0.34)");
+        hg.addColorStop(1, "rgba(56,245,255,0.72)");
+        oc.k = ok; oc.rgL = rgL; oc.hg = hg;
+      }
+      g.fillStyle = oc.rgL; g.fillRect(x0, top, 2, h); g.fillRect(x1 - 2, top, 2, h);
       g.fillStyle = "rgba(255,79,216,0.42)";
       for (let y = 18; y < bot - 12; y += 30) { g.fillRect(x0 + 2, y, 4, 2); g.fillRect(x1 - 6, y, 4, 2); }
-      const hg = g.createLinearGradient(x0, ry, x1, ry);
-      hg.addColorStop(0, "rgba(56,245,255,0.72)");
-      hg.addColorStop(0.5, "rgba(255,79,216,0.34)");
-      hg.addColorStop(1, "rgba(56,245,255,0.72)");
-      g.fillStyle = hg; g.fillRect(x0, ry - 1, C.fieldW, 2);
+      g.fillStyle = oc.hg; g.fillRect(x0, ry - 1, C.fieldW, 2);
       return true;
     });
   }
@@ -35594,6 +35769,15 @@ function castUnregister(id) { const i = CAST.list.findIndex(x => x.id === id); i
 function castList() { return CAST.list.map(c => ({ id: c.id, name: c.name, from: c.from, license: c.license, kind: c.image ? "image" : "drawn", fit: c.fit, boss: c.boss, looks: Object.keys(c.looks), fight: !!c.fight })); }
 function castVersion() { return CAST.ver; }
 function castGet(id) { id = castId(id); return CAST.list.find(x => x.id === id) || null; }
+/* Cheap readiness check without rasterizing any canvas: drawn members always have a portrait,
+   folder-image members are ready once their image() returns a decoded frame. */
+function castHasPortrait(id) {
+  const c = castGet(id);
+  if (!c) return false;
+  if (c.portrait) return true;
+  if (c.image) { try { const s = c.image(); return !!(s && s.im); } catch (e) { return false; } }
+  return false;
+}
 const CAST_POSES = ["stance", "punch", "kick", "throw", "uppercut", "block", "hit", "down", "win"];
 /* the member's own fighting sprite (castRegister's fight): 64 x 64, cached per (id, pose); null without one */
 function castFight(id, pose) {
@@ -35655,7 +35839,7 @@ function castPortrait(id, px, f, o) {
     try { T = castDraw(c, null, 64, true); const D = T.getContext("2d").getImageData(0, 0, 64, 64).data; let l = 64, t = 64, r = -1, b = -1;
       for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (D[(y * 64 + x) * 4 + 3] >= 128) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
       if (r < 0) return null;
-      const bw = r - l + 1, bh = b - t + 1, m = Math.max(bw, bh), kI = Math.floor(out.width * 0.96 / m), g = out.getContext("2d"); g.imageSmoothingEnabled = false;
+      const bw = r - l + 1, bh = b - t + 1, m = Math.max(bw, bh), kI = Math.floor(out.width * 0.96 / m), g = out.getContext("2d", out.width <= 256 ? { willReadFrequently: true } : undefined); g.imageSmoothingEnabled = false;
       const k = kI >= 1 && kI * m >= out.width * 0.75 ? kI : out.width * 0.84 / m;   // a whole number of px a cell when that still fills 3 / 4 of the square; a small square (a lattice cell at DPR 1) takes the plain fit, still nearest (crisp, never blended)
       g.drawImage(T, l, t, bw, bh, Math.round((out.width - bw * k) / 2), Math.round((out.height - bh * k) / 2), Math.round(bw * k), Math.round(bh * k));
     } catch (e) { return null; }
@@ -35665,10 +35849,10 @@ function castPortrait(id, px, f, o) {
     return out;
   }
   const S = Math.round(P * d * 1.6);
-  try { Bn = castBounds(c, src, tag); if (!Bn) return null; T = castDraw(c, src, S, false); } catch (e) { return null; }
+  try { Bn = castBounds(c, src, tag); if (!Bn) return null; T = castDraw(c, src, S, true); } catch (e) { return null; }
   const B = Bn.map(v => v * S);
   const bw = B[2] - B[0], bh = B[3] - B[1], out = document.createElement("canvas"); out.width = P * d; out.height = P * d;
-  const g = out.getContext("2d"); if (c.pixel && src) g.imageSmoothingEnabled = false; else g.imageSmoothingQuality = "high";
+  const g = out.getContext("2d", out.width <= 256 ? { willReadFrequently: true } : undefined); if (c.pixel && src) g.imageSmoothingEnabled = false; else g.imageSmoothingQuality = "high";
   if (fit === "bust") {   // a head-and-shoulders square from the top of the figure (a little air above the head)
     const side = Math.min(bw * 0.96, bh), sx = (B[0] + B[2]) / 2 - side / 2, sy = Math.max(0, B[1] - side * 0.04);
     g.drawImage(T, sx, sy, side, side, 0, 0, out.width, out.height);
@@ -35696,9 +35880,9 @@ function castLook(id, look, px) {
   const have = CAST.cache.get(key); if (have) return have;
   const pc = { id: id + "|look:" + look, portrait: fn }, S = Math.round(P * d * 1.6);
   let Bn = null, T = null;
-  try { Bn = castBounds(pc, null); if (!Bn) return null; T = castDraw(pc, null, S, false); } catch (e) { return null; }
+  try { Bn = castBounds(pc, null); if (!Bn) return null; T = castDraw(pc, null, S, true); } catch (e) { return null; }
   const B = Bn.map(v => v * S), bw = B[2] - B[0], bh = B[3] - B[1], out = document.createElement("canvas"); out.width = P * d; out.height = P * d;
-  const g = out.getContext("2d"), k = Math.min(out.width * 0.84 / bw, out.height * 0.84 / bh), w = bw * k, h = bh * k;
+  const g = out.getContext("2d", { willReadFrequently: true }), k = Math.min(out.width * 0.84 / bw, out.height * 0.84 / bh), w = bw * k, h = bh * k;
   g.imageSmoothingQuality = "high"; g.drawImage(T, B[0], B[1], bw, bh, (out.width - w) / 2, (out.height - h) / 2, w, h);
   out.cssPx = P; out.castId = id; out.castLook = look;
   while (CAST.cache.size >= 240) CAST.cache.delete(CAST.cache.keys().next().value);
@@ -36325,7 +36509,7 @@ function crPlace(w, h, dw, dh, o) {
 
 /* ---- the set pieces (milestone ladder) + the easter egg: each built once per size into a canvas ---- */
 function crHash(c) {   // a cheap fingerprint of a built piece (tests: every tier is its own art)
-  const t = retroCv(16, 16), g = t.getContext("2d"); g.drawImage(c, 0, 0, 16, 16);
+  const t = retroCv(16, 16), g = t.getContext("2d", { willReadFrequently: true }); g.drawImage(c, 0, 0, 16, 16);
   const d = g.getImageData(0, 0, 16, 16).data; let hsh = 0;
   for (let i = 0; i < d.length; i += 4) hsh = (hsh * 31 + (d[i] >> 3) * 7 + (d[i + 1] >> 3) * 3 + (d[i + 2] >> 3) + (d[i + 3] >> 4)) | 0;
   return (hsh >>> 0).toString(36);
@@ -38773,7 +38957,7 @@ if (typeof tfxRegisterFieldOverlay === "function") {
   function magForm(form, r) {   // 0 baby Mag, 1 Kama/Varaha winged, 2 Rati blades, 3 Savitri halo crown
     if (!form) return magArt0(r);
     return lazyArt("psomag2|" + form + "|" + r, () => {
-      const S = Math.ceil(r * 7.2), c = cv(S, S), g = c.getContext("2d"), cx = S / 2, cy = S / 2, hue = form === 3 ? "255,215,94" : "86,212,255";
+      const S = Math.ceil(r * 7.2), c = cv(S, S), g = c.getContext("2d", { willReadFrequently: true }), cx = S / 2, cy = S / 2, hue = form === 3 ? "255,215,94" : "86,212,255";
       const halo = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 3.2);
       halo.addColorStop(0, `rgba(${hue},0.46)`); halo.addColorStop(1, `rgba(${hue},0)`); g.fillStyle = halo; g.fillRect(0, 0, S, S);
       g.lineJoin = "round"; g.lineCap = "round";
@@ -39075,7 +39259,7 @@ if (typeof tfxRegisterFieldOverlay === "function") {
     wing(sh, P.w[0], P.w[1], false);   // the near wing
   }
   function dragonColor(pose, S) { const P = DPOSE[pose]; if (!P) return null; S = Math.max(16, Math.round(S));
-    return lazyArt("psodragonc|" + pose + "|" + S, () => { const c = cv(S, S), g = c.getContext("2d"), u = S / 100;
+    return lazyArt("psodragonc|" + pose + "|" + S, () => { const c = cv(S, S), g = c.getContext("2d", { willReadFrequently: true }), u = S / 100;
       g.setTransform(u * 0.78, 0, 0, u * 0.78, S / 2 - 3.5 * u, S / 2 + 2 * u); dragonPaint(g, P); return c; }); }
   window.psoDragonPoses = () => Object.keys(DPOSE);
   window.psoDragon = (pose, S) => { const k = pso.drawing; pso.drawing = false; try { return dragonColor(pose, S); } finally { pso.drawing = k; } };   // test / cast hook: a pose as a canvas
@@ -39089,7 +39273,7 @@ if (typeof tfxRegisterFieldOverlay === "function") {
   // bright yellow, a white belly, two dark antennae with pink feathered tips, a purple beak; the rare one bright blue
   // where the common one is yellow, two rows of black "V" feathers at the neck, purple antennae and beak
   function rappyArt(r, rare) { return lazyArt("psorappy|" + r + "|" + (rare ? 1 : 0), () => {
-    const S = Math.ceil(r * 4.6), c = cv(S, S), g = c.getContext("2d"), cx = S * 0.48, cy = S * 0.5;
+    const S = Math.ceil(r * 4.6), c = cv(S, S), g = c.getContext("2d", { willReadFrequently: true }), cx = S * 0.48, cy = S * 0.5;
     const P = rare ? { c0: "#e4f4ff", c1: "#3aa0ff", c2: "#1f5fc0", ant: "#6a3aa8", tip: "#b98aff", beak: "#7a40b0" }
       : { c0: "#fff6b8", c1: "#ffd23a", c2: "#d89a14", ant: "#2e2433", tip: "#ff8ac8", beak: "#7a40b0" };
     g.lineCap = "round"; g.strokeStyle = "#e8a23a"; g.lineWidth = r * 0.12;
@@ -45885,7 +46069,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
   const MV_PLAYS_KEY = "stepgen.mvc2.plays";
   const mvPlays = v => { try { if (v === undefined) return +(localStorage.getItem(MV_PLAYS_KEY) || 0) || 0; localStorage.setItem(MV_PLAYS_KEY, String(v)); } catch (e) {} return 0; };
   function castOrder() { const k = castVersion() + "|" + (fx.playN | 0); if (mv.castKey !== k) { mv.castKey = k; mv.castOrder = shuffled(castList().map(c => c.id), hashStr("cast|" + (fx.playN | 0))); } return mv.castOrder; }   // the cast order is the play counter's shuffle only: no song key (D 2026-11-01)
-  const castReady = id => !!castPortrait(id, 64);   // has a portrait (a folder character without its folder has none); built at once, called on events only
+  const castReady = id => (typeof castHasPortrait === "function" ? castHasPortrait(id) : !!castPortrait(id, 64));   // zero-cost readiness check: avoids synchronously rasterizing all 20+ cast canvases on song start frame 1
   const BACKS = [["#f05a60", "#a82838"], ["#5a86ff", "#2a3aa8"], ["#ffc23a", "#b8701a"], ["#3ac878", "#1a7a48"], ["#b06aff", "#5a2aa8"], ["#3ac0e0", "#1a6a90"]];
   const castName = id => { const c = castGet(id); return c ? c.name.toUpperCase() : ""; };
   function castCellArt(id, cs, lit) {   // a cast cell: its own coloured backing, the portrait, a cream frame (gauge yellow when a cursor rests on it)
@@ -46845,21 +47029,28 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     const st = mvStage(), calm = mvCalm(), t = calm ? 0.5 : el, A = L.alpha;
     const unit = Math.min(w, h);
     // Volumetric twin NAOMI arena spotlights converging from upper-left (cyan) and upper-right (magenta/cobalt)
-    const beams = [
-      [w * 0.08, -h * 0.04, 0.34 + (calm ? 0 : 0.09 * Math.sin(t * 0.55)), "#3ef0ff", 0.11 + st * 0.022],
-      [w * 0.92, -h * 0.04, -0.36 + (calm ? 0 : 0.09 * Math.cos(t * 0.48)), "#ff3ea5", 0.095 + st * 0.02],
+    const len = h * 0.96, hw = w * (0.14 + st * 0.014);
+    const bKey = Math.round(len) + "|" + st;
+    if (mvW._beamKey !== bKey) {
+      mvW._beamKey = bKey;
+      mvW._beams = [["#3ef0ff", 0.11 + st * 0.022], ["#ff3ea5", 0.095 + st * 0.02]].map(([col, baseA]) => {
+        const gr = g.createLinearGradient(0, 0, 0, len);
+        gr.addColorStop(0, nsRgba(col, Math.min(0.45, baseA)));
+        gr.addColorStop(0.55, nsRgba(col, baseA * 0.42));
+        gr.addColorStop(1, nsRgba(col, 0));
+        return gr;
+      });
+    }
+    const beamPos = [
+      [w * 0.08, -h * 0.04, 0.34 + (calm ? 0 : 0.09 * Math.sin(t * 0.55)), 0],
+      [w * 0.92, -h * 0.04, -0.36 + (calm ? 0 : 0.09 * Math.cos(t * 0.48)), 1],
     ];
-    for (const [bx, by, ang, col, baseA] of beams) {
+    for (const [bx, by, ang, bi] of beamPos) {
       g.save();
       g.translate(bx, by);
       g.rotate(ang);
-      const len = h * 0.96, hw = w * (0.14 + st * 0.014);
-      const gr = g.createLinearGradient(0, 0, 0, len);
-      gr.addColorStop(0, nsRgba(col, Math.min(0.45, baseA * (1 + 0.14 * env))));
-      gr.addColorStop(0.55, nsRgba(col, baseA * 0.42));
-      gr.addColorStop(1, nsRgba(col, 0));
-      g.globalAlpha = A;
-      g.fillStyle = gr;
+      g.globalAlpha = A * (1 + 0.14 * env);
+      g.fillStyle = mvW._beams[bi];
       g.beginPath();
       g.moveTo(-10, 0);
       g.lineTo(10, 0);
@@ -46869,41 +47060,39 @@ tfx.id = null;   // recompile any spec compiled before these names were register
       g.fill();
       g.restore();
     }
-    // NAOMI broadcast horizon band + subtle perspective stage floor grid behind the highway
-    const hy = h * 0.72;
-    const hGlow = g.createLinearGradient(0, hy - h * 0.09, 0, h);
-    hGlow.addColorStop(0, "rgba(62,240,255,0)");
-    hGlow.addColorStop(0.28, nsRgba("#3ef0ff", 0.09 + st * 0.024));
-    hGlow.addColorStop(0.42, "rgba(18,22,94,0.48)");
-    hGlow.addColorStop(1, "rgba(5,3,22,0.88)");
+    // NAOMI broadcast horizon band + subtle perspective stage floor grid (cached per size/stage: 1 blit/frame)
+    const hy = h * 0.72, topY = Math.floor(hy - h * 0.09), deckH = Math.max(1, Math.ceil(h - topY));
+    const deckKey = Math.round(w) + "x" + Math.round(h) + "|" + st;
+    if (mvW._deckKey !== deckKey || !mvW._deckCv) {
+      const dc = cv(w, deckH), dg = dc.getContext("2d"), ly = hy - topY;
+      const hGlow = dg.createLinearGradient(0, 0, 0, deckH);
+      hGlow.addColorStop(0, "rgba(62,240,255,0)");
+      hGlow.addColorStop(0.28, nsRgba("#3ef0ff", 0.09 + st * 0.024));
+      hGlow.addColorStop(0.42, "rgba(18,22,94,0.48)");
+      hGlow.addColorStop(1, "rgba(5,3,22,0.88)");
+      dg.fillStyle = hGlow;
+      dg.fillRect(0, 0, w, deckH);
+      dg.strokeStyle = nsRgba("#3ef0ff", 0.24 + st * 0.045);
+      dg.lineWidth = 1.4;
+      dg.beginPath(); dg.moveTo(0, ly); dg.lineTo(w, ly); dg.stroke();
+      const cx = w * 0.5;
+      dg.strokeStyle = nsRgba("#4c7aff", 0.18 + st * 0.032);
+      dg.lineWidth = 1;
+      dg.beginPath();
+      for (let i = -6; i <= 6; i++) {
+        dg.moveTo(cx + i * (w * 0.075), ly);
+        dg.lineTo(cx + i * (w * 0.21), deckH);
+      }
+      for (let r = 1; r <= 4; r++) {
+        const k = r / 4, yy = ly + (deckH - ly) * (k * k);
+        dg.moveTo(0, yy); dg.lineTo(w, yy);
+      }
+      dg.stroke();
+      mvW._deckKey = deckKey; mvW._deckCv = dc;
+    }
     g.save();
     g.globalAlpha = A;
-    g.fillStyle = hGlow;
-    g.fillRect(0, hy - h * 0.09, w, h - (hy - h * 0.09));
-    g.strokeStyle = nsRgba("#3ef0ff", 0.24 + st * 0.045);
-    g.lineWidth = 1.4;
-    g.beginPath();
-    g.moveTo(0, hy);
-    g.lineTo(w, hy);
-    g.stroke();
-    // Perspective arena deck lines along the floor (calm steady spacing)
-    const cx = w * 0.5;
-    g.strokeStyle = nsRgba("#4c7aff", 0.18 + st * 0.032);
-    g.lineWidth = 1;
-    for (let i = -6; i <= 6; i++) {
-      const tx = cx + i * (w * 0.075), bx = cx + i * (w * 0.21);
-      g.beginPath();
-      g.moveTo(tx, hy);
-      g.lineTo(bx, h);
-      g.stroke();
-    }
-    for (let r = 1; r <= 4; r++) {
-      const k = r / 4, yy = hy + (h - hy) * (k * k);
-      g.beginPath();
-      g.moveTo(0, yy);
-      g.lineTo(w, yy);
-      g.stroke();
-    }
+    g.drawImage(mvW._deckCv, 0, topY, w, deckH);
     // Escalating Hyper Combo stage prism arc along upper arena corners (quarter-res cached)
     if (st >= 1) {
       const atmKey = Math.round(w) + "x" + Math.round(h) + "|" + st;
@@ -53601,8 +53790,8 @@ const MGW = { cap: "#34403a", dim: 0.22, wash: [0.34, 0.5] };   // the probe in 
 function mgsColDim(g, L) {
   const a = app.layout; if (!a || typeof SX !== "number" || typeof SY !== "number" || typeof H !== "number") return;
   const x = SX + a.x0 - a.laneW / 2;
-  g.globalAlpha = L.alpha; g.globalCompositeOperation = "darken"; g.fillStyle = MGW.cap; g.fillRect(x, SY, a.fieldW, H); g.globalCompositeOperation = "source-over";
-  g.globalAlpha = L.alpha * MGW.dim; g.fillStyle = MGC.ink; g.fillRect(x, SY, a.fieldW, H); g.globalAlpha = L.alpha;
+  // Fast source-over tactical veil avoids slow GPU "darken" blend barriers while keeping lane luminance crisp and dark
+  g.globalAlpha = L.alpha * 0.68; g.fillStyle = MGC.ink; g.fillRect(x, SY, a.fieldW, H); g.globalAlpha = L.alpha;
 }
 /** the pieces' world parts behind the lanes window (clipped out of it and the HUD panels): the margin tint, the
  *  searchlight cones, the gunship pass, the camo shimmer */
@@ -55551,7 +55740,7 @@ function sfFighter(id, S, set, pose, fr) {
       d.filter = "saturate(0.7) contrast(1.08)"; d.drawImage(src, 8, 8, S, S); d.filter = "none";
       d.fillStyle = "rgba(17,17,20,0.8)"; for (let i = 0; i < 10; i++) { d.beginPath(); d.arc(8 + R() * S, 8 + S * (0.6 + R() * 0.4), 1 + R() * 2.5, 0, 6.2832); d.fill(); }
       c.pad = 8; c.feet = S; return c; }
-    const k = 4, lw = Math.max(16, Math.round(S / k)), q = retroCv(lw + 2, lw + 2), e = q.getContext("2d"); e.imageSmoothingQuality = "high"; e.drawImage(src, 1, 1, lw, lw);
+    const k = 4, lw = Math.max(16, Math.round(S / k)), q = retroCv(lw + 2, lw + 2), e = q.getContext("2d", { willReadFrequently: true }); e.imageSmoothingQuality = "high"; e.drawImage(src, 1, 1, lw, lw);
     const im = e.getImageData(0, 0, q.width, q.height), D = im.data, W2 = q.width, A = new Uint8Array(W2 * W2);
     for (let i = 0; i < A.length; i++) A[i] = D[i * 4 + 3] > 100 ? 1 : 0;
     for (let i = 0; i < A.length; i++) { const p = i * 4; if (A[i]) { D[p + 3] = 255; for (let c2 = 0; c2 < 3; c2++) D[p + c2] = Math.round(D[p + c2] / 32) * 32; continue; }   // posterised: a 16-bit palette feel
@@ -56193,7 +56382,7 @@ const KF_TEAM_KEY = "stepgen.kof.team";
 const KF_STOCK = 25;   // ladder progress per POWER stock
 const KOF = { skew: 0, force: null, vit: 0, chal: null, picks: (() => { try { const a = JSON.parse(localStorage.getItem(KF_TEAM_KEY) || "null"); return Array.isArray(a) ? [0, 1, 2].map(i => typeof a[i] === "string" ? a[i] : null) : [null, null, null]; } catch (e) { return [null, null, null]; } })() };
 const KOFS = { scene: { frames: 0, stage: "", crowd: 0, cheer: 0, windows: 0, neon: false, lanterns: 0, sea: false, girders: 0, sparks: 0, drift: 0 }, front: [], frontF: -1, fired: [] };
-const kf = { inputAt: 0, playAt: 0, pauseAt: 0, themeAt: 0, wasPlaying: false, attractDone: false, chargeDone: false, stageKey: null, stage: "rooftop",
+const kf = { inputAt: performance.now(), playAt: 0, pauseAt: 0, themeAt: performance.now(), wasPlaying: false, attractDone: false, chargeDone: false, stageKey: null, stage: "rooftop",
   cheerAt: -1e9, cheerDur: 0, maxAt: -1e9, maxDur: 0, stockAt: -1e9, despAt: -1e9, fc: false, panel: null, order: null, lastStocks: 0,
   power: { stocks: 0, cap: 3, fill: 0, drawn: 0, box: null, max: false },
   fx: { F: null, run: -1, chart: null, phase: "none", at: 0, readyUntil: 0, goUntil: 0, calls: [], drawn: { you: 0, opp: 0, ready: 0, next: 0, end: 0, hyper: 0 }, boxes: {}, evSeen: 0,
@@ -56327,8 +56516,9 @@ const kofEggBusy = () => { const E = cv2EggNow(KF_ID); return !!E && E.t < E.e.d
 /* ------------------------------ pixel helpers ------------------------------ */
 /** draw at W x H (the low resolution) and scale up k x with smoothing off: the crisp arcade pixel */
 function kofPx(W, H, k, draw) {
-  const lo = retroCv(W, H), d = lo.getContext("2d"); d.imageSmoothingEnabled = false; draw(d, W, H);
-  const c = retroCv(W * k, H * k), g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(lo, 0, 0, W * k, H * k); return c;
+  // Both lo and c stay CPU-backed so drawImage(lo) + kofOutline() never triggers a deferred GPU->CPU readback stall
+  const lo = retroCv(W, H), d = lo.getContext("2d", { willReadFrequently: true }); d.imageSmoothingEnabled = false; draw(d, W, H);
+  const c = retroCv(W * k, H * k), g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.drawImage(lo, 0, 0, W * k, H * k); return c;
 }
 /** a 1 px ink outline round the opaque pixels of a low-res canvas (in place) */
 function kofOutline(c, ink) {
@@ -56521,7 +56711,7 @@ RETRO_PRESET_DRAW["kof-pixel"] = "kf";
 const KF_ARROW = [[7, 9], [6, 10], [5, 11], [4, 12], [3, 13], [2, 14], [1, 15], [1, 15], [5, 11], [5, 11], [5, 11], [5, 11], [5, 11], [5, 11], [5, 11]];
 function kofArrowLo(color, kind) {
   return consCache("kfarrow|" + color + "|" + kind, () => {
-    const c = retroCv(18, 18), d = c.getContext("2d"), on = (x, y) => y >= 0 && y < KF_ARROW.length && x >= KF_ARROW[y][0] && x < KF_ARROW[y][1];
+    const c = retroCv(18, 18), d = c.getContext("2d", { willReadFrequently: true }), on = (x, y) => y >= 0 && y < KF_ARROW.length && x >= KF_ARROW[y][0] && x < KF_ARROW[y][1];
     const hollow = kind === "idle" || kind === "pressed";
     for (let y = 0; y < KF_ARROW.length; y++) for (let x = 0; x < 16; x++) {
       if (!on(x, y)) continue;
@@ -57058,8 +57248,8 @@ RETRO_SCENE["kof-near"] = (g, L, w, h, el) => {
 function kofColDim(g, L) {
   const a = app.layout; if (!a || typeof SX !== "number" || typeof SY !== "number" || typeof H !== "number") return;
   const x = SX + a.x0 - a.laneW / 2;
-  g.globalAlpha = L.alpha; g.globalCompositeOperation = "darken"; g.fillStyle = KFW.cap; g.fillRect(x, SY, a.fieldW, H); g.globalCompositeOperation = "source-over";
-  g.globalAlpha = L.alpha * KFW.dim; g.fillStyle = KFC.ink; g.fillRect(x, SY, a.fieldW, H); g.globalAlpha = L.alpha;
+  // Crisp source-over dark lane veil keeps luminance <= 0.03 while avoiding slow GPU "darken" blend barriers (~60ms/frame)
+  g.globalAlpha = L.alpha * 0.72; g.fillStyle = KFC.ink; g.fillRect(x, SY, a.fieldW, H); g.globalAlpha = L.alpha;
 }
 /** the pieces' world parts behind the lanes window (clipped out of it and the HUD panels): the margin tints, the super's
  *  darkening, the spotlights, the fireworks */
@@ -57713,7 +57903,7 @@ tfxListen("results", fc => {
 // pixel grid, outlined, scaled into the 128 square
 function kofSuzuLo() {
   return consCache("kfsuzu", () => {
-    const c = retroCv(32, 32), d = c.getContext("2d"), px = (col, x, y, w, h) => { d.fillStyle = col; d.fillRect(x, y, w, h); };
+    const c = retroCv(32, 32), d = c.getContext("2d", { willReadFrequently: true }), px = (col, x, y, w, h) => { d.fillStyle = col; d.fillRect(x, y, w, h); };
     px("#2a1a22", 10, 3, 12, 11); px("#2a1a22", 9, 5, 14, 8); px("#3a2430", 11, 3, 6, 1);   // the bob
     px("#f2c49a", 11, 7, 10, 8); px("#2a1a22", 11, 6, 10, 2); px("#2a1a22", 11, 8, 2, 4); px("#2a1a22", 19, 8, 2, 4);   // the face under the fringe
     px("#ffd23a", 20, 4, 3, 1); px("#ffd23a", 21, 3, 1, 3);   // the star clip
@@ -61939,7 +62129,7 @@ for (const ev of ["keydown", "pointerdown", "wheel"]) addEventListener(ev, () =>
 /** rows of '0'-'3' (shade, darkest first) / anything else (clear) -> a canvas, s screen px per dot (cached) */
 function gbpArt(key, rows, s) {
   return consCache("gbp|" + key + "|" + s, () => {
-    const R = typeof rows === "function" ? rows() : rows, c = retroCv(R[0].length * s, R.length * s), d = c.getContext("2d");
+    const R = typeof rows === "function" ? rows() : rows, c = retroCv(R[0].length * s, R.length * s), d = c.getContext("2d", { willReadFrequently: true });
     R.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const v = r.charCodeAt(x) - 48; if (v >= 0 && v <= 3) { d.fillStyle = GBC[v]; d.fillRect(x * s, y * s, s, s); } } });
     return c;
   });
@@ -64197,7 +64387,7 @@ function sfHead(id, boss) {
     const src = id === "tetsu" ? sfTetsuHead() : castPortrait(id, Math.max(W, H) * U); if (!src) return null;   // Tetsu: his head cut from his drawing (his portrait is his whole body)
     const s = retroCv(W * U, H * U), sd = s.getContext("2d", { willReadFrequently: true }); sd.imageSmoothingQuality = "high";
     const k = Math.min(W * U / src.width, H * U / src.height); sd.drawImage(src, (W * U - src.width * k) / 2, H * U - src.height * k, src.width * k, src.height * k);
-    const S = sd.getImageData(0, 0, W * U, H * U).data, c = retroCv(W, H), d = c.getContext("2d"), im = d.createImageData(W, H), D = im.data, bins = new Map(), cell = new Int32Array(W * H).fill(-1);
+    const S = sd.getImageData(0, 0, W * U, H * U).data, c = retroCv(W, H), d = c.getContext("2d", { willReadFrequently: true }), im = d.createImageData(W, H), D = im.data, bins = new Map(), cell = new Int32Array(W * H).fill(-1);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const m = new Map(); let op = 0;
       for (let j = 0; j < U; j++) for (let i = 0; i < U; i++) { const p = ((y * U + j) * W * U + x * U + i) * 4; if (S[p + 3] < 110) continue; op++; const q = (S[p] >> 4) << 8 | (S[p + 1] >> 4) << 4 | (S[p + 2] >> 4); const e = m.get(q); if (e) { e[0]++; e[1] += S[p]; e[2] += S[p + 1]; e[3] += S[p + 2]; } else m.set(q, [1, S[p], S[p + 1], S[p + 2]]); }
       if (op * 2 < U * U) continue; let bq = -1, best = null; for (const [q, e] of m) if (!best || e[0] > best[0]) { best = e; bq = q; }
@@ -64234,13 +64424,13 @@ function sfPoseSprite(id, pose) {
   if (r.type === "own") return castFight(id, pose);   // its own sprites (54 castFight: cached there)
   return sfRC("pose|" + id + "|" + pose + "|" + castVersion(), () => {
     if (r.type === "boss" && pose === "win") {   // the boss's win pose IS the reef fury's back-turned look (天 glowing)
-      const v = castLook(id, "victory", 64); if (!v) return null; const c = retroCv(64, 64), d = c.getContext("2d"); d.imageSmoothingQuality = "high"; d.drawImage(v, 2, 4, 60, 60);
+      const v = castLook(id, "victory", 64); if (!v) return null; const c = retroCv(64, 64), d = c.getContext("2d", { willReadFrequently: true }); d.imageSmoothingQuality = "high"; d.drawImage(v, 2, 4, 60, 60);
       const im = d.getImageData(0, 0, 64, 64), D = im.data, A = new Uint8Array(64 * 64);   // pixelised: hard alpha, a posterised ramp, the 1-cell outline
       for (let i = 0; i < A.length; i++) { A[i] = D[i * 4 + 3] > 110 ? 1 : 0; if (A[i]) { D[i * 4 + 3] = 255; for (let j = 0; j < 3; j++) D[i * 4 + j] = Math.min(255, Math.round(D[i * 4 + j] / 32) * 32); } else D[i * 4 + 3] = 0; }
       for (let i = 0; i < A.length; i++) { if (A[i]) continue; const x = i & 63, y = i >> 6; if ((x > 0 && A[i - 1]) || (x < 63 && A[i + 1]) || (y > 0 && A[i - 64]) || (y < 63 && A[i + 64])) { D[i * 4] = 7; D[i * 4 + 1] = 6; D[i * 4 + 2] = 26; D[i * 4 + 3] = 255; } }
       d.putImageData(im, 0, 0); c.sfArt = "sprite"; c.lookWin = 1; return c; }
     const head = sfHead(id, r.type === "boss"); if (!head) return null;
-    const T = SF_TYPES[r.type], O = sfOutfit(r), J = SF_J[pose], c = retroCv(64, 64), d = c.getContext("2d");
+    const T = SF_TYPES[r.type], O = sfOutfit(r), J = SF_J[pose], c = retroCv(64, 64), d = c.getContext("2d", { willReadFrequently: true });
     const { n, p } = J, dir = [p[0] - n[0], p[1] - n[1]], dl = Math.hypot(dir[0], dir[1]) || 1, u = [dir[0] / dl, dir[1] / dl], pp = [-u[1], u[0]];
     const sh = side => [n[0] + pp[0] * side * 3 + u[0] * 2, n[1] + pp[1] * side * 3 + u[1] * 2], hp = side => [p[0] + pp[0] * side * 2, p[1] + pp[1] * side * 2];
     const band = (t, w, col, k) => { const q = sfLerp(n, p, t), hw = (k || 1) * T.tw / 2; sfLn(d, [q[0] - pp[0] * hw, q[1] - pp[1] * hw], [q[0] + pp[0] * hw, q[1] + pp[1] * hw], w, col); };
@@ -64284,7 +64474,7 @@ function sfPoseSprite(id, pose) {
     // the head (the member's own face); a lying fighter's head turned on the floor. A face drawn cell by cell sits on
     // the neck (its chin on the collar), a portrait head centred on the head joint
     const hw = head.width, hh = head.height, hx = head.custom ? Math.round(J.h[0] - hw / 2 + 1) : Math.round(J.h[0] - hw / 2), hy = head.custom ? Math.round(J.n[1] - hh + 1) : Math.round(J.h[1] - hh / 2 - (r.type === "boss" ? 1 : 0));
-    const mk = retroCv(64, 64), mq = mk.getContext("2d");   // the face's own cells (the shading leaves them)
+    const mk = retroCv(64, 64), mq = mk.getContext("2d", { willReadFrequently: true });   // the face's own cells (the shading leaves them)
     for (const q of [d, mq]) { if (pose === "down") { q.save(); q.translate(Math.round(J.h[0]), Math.round(J.h[1])); q.rotate(-Math.PI / 2); q.drawImage(head, -hw / 2, -hh / 2); q.restore(); } else q.drawImage(head, hx, hy); }
     if (T.band && pose !== "down") { const y = Math.round(J.h[1] - hh / 2 + 7), x0 = Math.round(J.h[0] - hw / 2 + 1); sfLn(d, [x0, y], [x0 + hw - 3, y], 2, O.band); sfLn(d, [x0, y], [x0 - 6, y + 3], 1, O.band); sfLn(d, [x0, y + 1], [x0 - 5, y + 6], 1, O.band); }
     arm(false);
@@ -64406,7 +64596,7 @@ const SF_HEADS = {
 };
 function sfHeadArt(id) {
   const H = SF_HEADS[id]; if (!H) return null;
-  return sfRC("headart|" + id, () => { const W = Math.max(...H.rows.map(r => r.length)), c = retroCv(W, H.rows.length), d = c.getContext("2d");
+  return sfRC("headart|" + id, () => { const W = Math.max(...H.rows.map(r => r.length)), c = retroCv(W, H.rows.length), d = c.getContext("2d", { willReadFrequently: true });
     H.rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const col = H.pal[r[x]]; if (col) { d.fillStyle = col; d.fillRect(x, y, 1, 1); } } });
     c.custom = 1; return c; });
 }
@@ -65129,10 +65319,10 @@ const SF_SEL_T = 2.6, SF_TOUR_T = 6.2;
 /** your score as the tally shows it (read off the DOM every 150 ms): sf sets it in its own lettering over the bars */
 const _sfSc = { t: 0, v: "" };
 function sfScoreText() { const now = performance.now(); if (now - _sfSc.t > 150) { _sfSc.t = now; const e = document.querySelector("#scoreBox .sbScore"); _sfSc.v = e ? e.textContent.trim().replace(/\s+/g, "") : ""; } return _sfSc.v; }
-function sfCropCv(src, x0, y0, x1, y1) { const c = retroCv(x1 - x0, y1 - y0); c.getContext("2d").drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0); return c; }
+function sfCropCv(src, x0, y0, x1, y1) { const c = retroCv(x1 - x0, y1 - y0); c.getContext("2d", { willReadFrequently: true }).drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0); return c; }
 /** Tetsu's head and its short ponytail, cut from his 128 px drawing (his portrait is his whole body: shrunk onto the
  *  neck it was a little Tetsu standing on Tetsu's head) */
-function sfTetsuHead() { return sfRC("tetsuHead", () => { const c = retroCv(128, 128); sfTetsuDraw(c.getContext("2d"), 128); return sfCropCv(c, 34, 0, 80, 35); }); }   // above the vest
+function sfTetsuHead() { return sfRC("tetsuHead", () => { const c = retroCv(128, 128); sfTetsuDraw(c.getContext("2d", { willReadFrequently: true }), 128); return sfCropCv(c, 34, 0, 80, 35); }); }   // above the vest
 /** the member's big pixel portrait (polish: the fighter's own pixel look, never the smooth art): 40 x 40 sprite cells
  *  cut from its stance sprite, the head and the shoulders with the guard. Drawn scaled by a whole number, crisp */
 const SF_PORTRAIT = 40;
@@ -66616,7 +66806,7 @@ function csTrim(im) {
   let t = CS_TRIM.get(im); if (t) return t;
   try {
     let src = im;
-    if (!(im instanceof HTMLCanvasElement)) { src = document.createElement("canvas"); src.width = im.width; src.height = im.height; src.getContext("2d").drawImage(im, 0, 0); }
+    if (!(im instanceof HTMLCanvasElement)) { src = document.createElement("canvas"); src.width = im.width; src.height = im.height; src.getContext("2d", { willReadFrequently: true }).drawImage(im, 0, 0); }
     const w = src.width, h = src.height, d = src.getContext("2d").getImageData(0, 0, w, h).data;
     let x0 = w, y0 = h, x1 = -1, y1 = -1;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -67062,7 +67252,7 @@ function csDbg() {
   const L = CS.L, F = CS.dbgF || {}, fig = (im, r, flip) => {   // the opaque box of an image drawn into r, and its opaque share of r
     if (!im || !r) return null;
     try {
-      let src = im; if (!(im instanceof HTMLCanvasElement)) { src = document.createElement("canvas"); src.width = im.width; src.height = im.height; src.getContext("2d").drawImage(im, 0, 0); }
+      let src = im; if (!(im instanceof HTMLCanvasElement)) { src = document.createElement("canvas"); src.width = im.width; src.height = im.height; src.getContext("2d", { willReadFrequently: true }).drawImage(im, 0, 0); }
       const w = src.width, h = src.height, d = src.getContext("2d").getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 16) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       if (x1 < 0) return { box: null, opaque: 0 };
@@ -67265,11 +67455,11 @@ function cxBust(id) {
 // the noodle peeking out of its box with the "!" (the meme), the box-and-mark composition drawn on the sprite grid
 function cxNoodlePortrait(g, S) {
   const R = cxBuf(); cxSnBody(R, [[32, 52], [32, 40], [31, 30]], 8, 8); cxSnHead(R, 33, 25, { wide: 1 }); cxSnArm(R, 37, 36, 42, 33); cxSnBox(R, 14, 36, 36, 26); cxMark(R, 30, 5, "!");
-  const T = document.createElement("canvas"); T.width = T.height = 64; cxOut(T.getContext("2d"), R, "#07061a", false, [CX_SN.eye, CX_SN.pupil, "#e82020"]);
+  const T = document.createElement("canvas"); T.width = T.height = 64; cxOut(T.getContext("2d", { willReadFrequently: true }), R, "#07061a", false, [CX_SN.eye, CX_SN.pupil, "#e82020"]);
   g.save(); g.imageSmoothingEnabled = false; g.drawImage(T, 0, 0, S, S); g.restore();
 }
 // Smelly's kof look (fix round 6): the swagger pose, drawn once on its 64-cell grid, nearest neighbour
-const cxSmKof = (() => { let c = null; return (g, S) => { if (!c) { c = document.createElement("canvas"); c.width = c.height = 64; cxSmelly(c.getContext("2d"), "kof"); } g.save(); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, S, S); g.restore(); }; })();
+const cxSmKof = (() => { let c = null; return (g, S) => { if (!c) { c = document.createElement("canvas"); c.width = c.height = 64; cxSmelly(c.getContext("2d", { willReadFrequently: true }), "kof"); } g.save(); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, S, S); g.restore(); }; })();
 
 /* ------------------------------ registration ------------------------------ */
 // mvc2's fight asks for idle / cheer / flinch / gasp / celebrate frames; these map them onto the sf poses
@@ -68125,7 +68315,7 @@ function cxCatFight(c, loaf) {
 }
 function cxGridPortrait(build, keep) {   // a portrait built on the 64-cell grid once, then set nearest neighbour
   let T = null;
-  return (g, S) => { if (!T) { const R = cxBuf(); build(R); T = document.createElement("canvas"); T.width = T.height = 64; cxOut(T.getContext("2d"), R, DCAT_K, false, keep); }
+  return (g, S) => { if (!T) { const R = cxBuf(); build(R); T = document.createElement("canvas"); T.width = T.height = 64; cxOut(T.getContext("2d", { willReadFrequently: true }), R, DCAT_K, false, keep); }
     g.save(); g.imageSmoothingEnabled = false; g.drawImage(T, 0, 0, S, S); g.restore(); };
 }
 // Deborah on sf's pose joints (82 SF_J) like the guard; her kick (the mug splash) and win (the sip) keep her feet planted
@@ -74240,7 +74430,7 @@ function gmShinHeadRatio(px, pose) {
   if (!H) return null;
   const side = Math.round((H[2] - H[0]) * px * 1.1), x0 = Math.max(0, Math.round((H[0] + H[2]) / 2 * px - side / 2)), y0 = Math.max(0, Math.round(H[3] * px - side + px * 0.02));
   const crop = count(art, x0, y0, Math.min(side, px - x0), Math.min(side, px - y0));
-  const cf = typeof castGet === "function" && castGet("clownfish"), ref = cf ? retroCv(256, 256) : null; if (ref) cf.portrait(ref.getContext("2d"), 256);
+  const cf = typeof castGet === "function" && castGet("clownfish"), ref = cf ? retroCv(256, 256) : null; if (ref) cf.portrait(ref.getContext("2d", { willReadFrequently: true }), 256);
   return { crop, ref: ref ? count(ref, 0, 0, 256, 256) : null };
 }
 /** the rush afterimage: his crouch washed in the aura's purple (cached per size) */
@@ -78657,8 +78847,16 @@ function gtCarDraw(g, W, H, hopF, hopB, lights, pal, kind) {
   }
   g.restore();
 }
+function gtChainWheelArt(R) {
+  const r = Math.max(10, Math.round(R));
+  return consCache("gtwheel|" + r, () => {
+    const pad = Math.ceil(r * 1.55), S = pad * 2, c = retroCv(S, S), d = c.getContext("2d");
+    gtChainWheelDraw(d, pad, pad, r, 0);
+    return c;
+  });
+}
 function gtFig(kind, px, pose) { return consCache("gtfig|" + kind + "|" + px + "|" + pose, () => { const c = retroCv(px, px), d = c.getContext("2d"); gtSparksDraw(d, px, pose); return c; }); }
-function gtCarFig(H, hopF, hopB, lights, pal, kind) { const q = v => Math.round(v * 8) / 8, knd = kind || "impala"; return consCache("gtcarfig|" + H + "|" + q(hopF) + "|" + q(hopB) + "|" + (lights ? 1 : 0) + "|" + (pal || 0) + "|" + knd, () => { const W = Math.round(H * 2.6), c = retroCv(W + Math.round(H * 0.8), H), d = c.getContext("2d"); gtCarDraw(d, W, H, q(hopF), q(hopB), lights, pal, knd); return c; }); }
+function gtCarFig(H, hopF, hopB, lights, pal, kind) { const q = v => Math.round(v * 4) / 4, knd = kind || "impala"; return consCache("gtcarfig|" + H + "|" + q(hopF) + "|" + q(hopB) + "|" + (lights ? 1 : 0) + "|" + (pal || 0) + "|" + knd, () => { const W = Math.round(H * 2.6), c = retroCv(W + Math.round(H * 0.8), H), d = c.getContext("2d"); gtCarDraw(d, W, H, q(hopF), q(hopB), lights, pal, knd); return c; }); }
 
 /* ------------------------------ the HUD pieces: stars, cash, the dial ------------------------------ */
 /** the radio dial strip: a dark tuner plate, a tick scale (no numbers), the needle at the station, the name under it */
@@ -78945,10 +79143,11 @@ function gtSparksDraw2(g, L, p, E0, X0) {
   const cx = (p[0] + p[2]) / 2, carX = cx - dw / 2, carY = p[3] - dh - Hd * 0.04 - airLift + slamDrop;
 
   g.save(); g.globalAlpha = L.alpha; g.beginPath(); g.rect(p[0], p[1], Wd, Hd); g.clip();
-  // Top emblem: Chrome Chain-Link Steering Wheel + 4-way San Andreas hydraulic gold ring indicators
+  // Top emblem: Chrome Chain-Link Steering Wheel (cached sprite, rotated 1 blit/frame) + 4-way hydraulic gold pips
   const wR = Math.max(12, Math.min(Hd * 0.17, Wd * 0.13)), wx = cx, wy = p[1] + wR + 6;
   const wheelRot = (rec[3] - rec[0]) * 0.45 + (pose === "cheer" ? 0.2 : 0);
-  gtChainWheelDraw(g, wx, wy, wR, wheelRot);
+  const wArt = gtChainWheelArt(wR);
+  g.save(); g.translate(wx, wy); if (wheelRot) g.rotate(wheelRot); g.drawImage(wArt, -wArt.width / 2, -wArt.height / 2); g.restore();
   // 4-way hydraulic direction pips around the chain wheel (Left, Down, Up, Right)
   const dirs = [[-1, 0, rec[0]], [0, 1, rec[1]], [0, -1, rec[2]], [1, 0, rec[3]]];
   for (const [dx, dy, v] of dirs) {
