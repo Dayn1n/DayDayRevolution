@@ -1,8 +1,8 @@
-/* DayDayRevolution static PWA Service Worker (cache daydayrev-5b713319958e) */
+/* DayDayRevolution static PWA Service Worker (cache daydayrev-5edb9b016da6) */
 "use strict";
 
 const CACHE_PREFIX = "daydayrev-";
-const CACHE_NAME = "daydayrev-5b713319958e";
+const CACHE_NAME = "daydayrev-5edb9b016da6";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

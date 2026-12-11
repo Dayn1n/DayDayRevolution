@@ -6887,8 +6887,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <div id="lookPreviewMeta"></div>
     </div>
     <div class="mpRow"><span>style preset</span>
-      <select id="modStylePreset" title="one click sets the whole look: DayDayRevolution style = DDR chrome judgments + palette ramp on note colors, holds, mines and judgment colors; Classic = the plain old look for all of those; Custom = your own mix - changing any of those options switches this to Custom"><option value="stepgen">DayDayRevolution style</option><option value="classic">Classic</option><option value="custom">Custom</option></select>
-      <span class="sHelp">One click for arrows + judgment styling below. Changing any item switches this to Custom.</span></div>
+      <select id="modStylePreset" title="one click sets the whole look: Classic = crisp StepMania colors and classic glow judgments (default); DDR Chrome = metallic chrome judgments + theme palette ramp on holds, mines and judgment colors; Custom = your own mix"><option value="classic" selected>Classic (default)</option><option value="stepgen">DDR Chrome</option><option value="custom">Custom</option></select>
+      <span class="sHelp">One click for arrows + judgment styling below (Classic default or DDR Chrome). Changing any item switches to Custom.</span></div>
     <div class="mpRow"><span>notes</span>
       <select id="modNotes" title="the note look of every chart, pad and keyboard: theme notes = the theme's own noteskin (arrows, chips, petals...); bars = flat Etterna-style bars, the same shape in every lane"><option value="theme">theme's custom arrows</option><option value="bars">flat bars (Etterna style)</option></select>
       <span class="sHelp">Note shape for every chart: each theme's custom art or flat keyboard-style bars.</span></div>
@@ -6913,8 +6913,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     </div>
     <div class="sSec"><div class="sSecT">judgments &amp; combo</div>
     <div class="mpRow"><span>judgment style</span>
-      <select id="modJudgeFx" title="DDR chrome = DDRMAX-style chrome metal words (shine sweep, glints on the top windows, hot streak glow); gloss = the arcade double border with a specular sheen; border = the same without the sheen; classic = one glow and one pop for every judgment"><option value="stepgen" selected>DDR chrome</option><option value="gloss">gloss border</option><option value="border">border</option><option value="classic">classic</option></select>
-      <span class="sHelp">Lettering look on timing judgments: DDR chrome metal (default), double border sheen, clean outline, or glow.</span></div>
+      <select id="modJudgeFx" title="classic = crisp glowing judgments in each tier's color (default); DDR chrome = DDRMAX-style metallic chrome words (shine sweep, glints, hot streak glow); gloss = arcade double border with specular sheen; border = clean outline"><option value="classic" selected>Classic (default)</option><option value="stepgen">DDR Chrome</option><option value="gloss">Gloss border</option><option value="border">Border</option></select>
+      <span class="sHelp">Lettering look on timing judgments: Classic glow (default), DDR Chrome metal, double border sheen, or clean outline.</span></div>
     <div class="mpRow"><span>judgment names</span>
       <select id="modNames" title="display only: the classic Marvelous / Perfect / Great / Good / Boo set, or the rule set's own words (ITG: Fantastic / Excellent / Great / Decent / Way Off)"><option value="classic">classic (Marvelous / Perfect)</option><option value="rules">rule set's own</option></select>
       <span class="sHelp">The words shown when you hit a note.</span></div>
@@ -7126,12 +7126,12 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <select id="modEggs" title="how often the themes' hidden gags show up on their own or how fast the bonus meter charges: off = never; rare = slower; normal = default (multiple times per song); lots = faster charge and higher odds; constant = rapid fire, for showing friends. Note: phones use lite (phone) above unless turned off"><option value="off">off</option><option value="rare">rare</option><option value="normal" selected>normal</option><option value="lots">lots</option><option value="constant">constant (show friends)</option></select>
       <span class="sHelp">Scales bonus meter fill speed and random gag odds. Turning off lite (phone) enables full scenery &amp; eggs on mobile.</span></div>
     <div class="mpRow"><span>when</span>
-      <select id="modEggMode" title="eggs by meter: play well (or autoplay) to fill a gauge beside the notes, each mark fires an egg and the meter refills on longer songs (practice/unranked runs use chance). eggs on their own: random theme timing only. off: disabled">
-        <option value="meter">eggs by meter</option><option value="own">eggs on their own</option><option value="off">off</option></select>
-      <span class="sHelp">By meter: combos charge the bonus gauge in play and autoplay, refilling through the song. On their own: random theme triggers.</span></div>
+      <select id="modEggMode" title="eggs on their own: random theme timing (default). eggs by meter: play well (or autoplay) to fill a gauge beside the notes, each mark fires an egg and the meter refills on longer songs. off: disabled">
+        <option value="own" selected>eggs on their own</option><option value="meter">eggs by meter</option><option value="off">off</option></select>
+      <span class="sHelp">On their own (default): random theme triggers. By meter: combos charge a bonus gauge beside the lanes.</span></div>
     <label class="mpRow"><span>show egg names</span>
-      <input type="checkbox" id="modEggNames" checked title="show the pop-up alert naming each easter egg when it triggers; turn off so eggs play without the alert">
-      <span class="sHelp">Shows a small pop-up naming each egg when it fires. Turn off so eggs just play without the alert.</span></label>
+      <input type="checkbox" id="modEggNames" title="show the pop-up alert naming each easter egg when it triggers; off by default so eggs play quietly">
+      <span class="sHelp">Off by default so eggs just play without callout pop-ups. Turn on to see each egg's name badge.</span></label>
     </details>
     </div>
   </div>
@@ -7502,6 +7502,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
         </div>
         <div class="qsRow qsToggles">
           <button id="qsScrollBtn" type="button" class="qsPill">Scroll: Upscroll</button>
+          <button id="qsJudgeBtn" type="button" class="qsPill" title="Cycle judgment style: Classic, DDR Chrome, Gloss, or Border (full options in Setup → Look &amp; Backdrop)">Style: Classic</button>
           <button id="qsFlashBtn" type="button" class="qsPill">Reduced flashing: Off</button>
           <button id="qsSyncBtn" type="button" class="qsPill" title="Tap any key to 12 clicks to auto-calibrate audio offset">Tap Sync</button>
         </div>
@@ -7545,7 +7546,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
           <li><b>Bring your own StepMania / Etterna / ITG or Clone Hero songs:</b> Tap <b>Songs &rarr; + Add Songs</b> (or <b>Packs &rarr; + add songs</b>) anytime — even after you leave the intro. On <b>Android &amp; iPhone</b>, pick a <b>.zip</b> song or pack (mobile browsers don't support folder uploads) or select chart + audio files together. On desktop, dragging a folder or <b>.zip</b> onto the window also adds every song straight into <b>My Songs</b>. Everything stays 100% local in your browser.</li>
           <li><b>Controls:</b> <b>D F J K</b> (Left, Down, Up, Right) or Arrow keys — or click <b>Keys</b> in the top bar anytime to rebind keyboard or USB dance pad / gamepad controls.</li>
           <li><b>Shortcuts:</b> <b>Space</b> play/pause &middot; <b>1&ndash;8</b> or <b>T</b> hot-swap themes mid-song &middot; <b>F2</b> songs &middot; <b>Esc</b> close menus.</li>
-          <li><b>Visuals &amp; Saves:</b> Switch between <b>42 themes</b> and <b>MilkDrop</b> presets in <b>Setup &rarr; Look &amp; Backdrop</b>. Scores &amp; settings save locally (export backups under <b>Setup &rarr; Tools</b>).</li>
+          <li><b>Visuals, Judgments &amp; Saves:</b> Switch between <b>42 themes</b>, <b>MilkDrop</b> presets, and <b>Classic / DDR Chrome / Gloss / Border</b> judgment styles in <b>Setup &rarr; Look &amp; Backdrop</b> (or tap the <b>Style</b> pill above). Scores &amp; settings save locally (export backups under <b>Setup &rarr; Tools</b>).</li>
         </ul>
       </div>
     </div>
@@ -9536,7 +9537,7 @@ const LYRIC_STYLES = ["auto", "kinetic", "cyber", "graffiti", "fighter", "sakura
 const LYRIC_POSITIONS = ["auto", "left", "right"];
 const LYRIC_SIZES = ["compact", "normal", "large"];
 const mods = { speedMode: "C", turn: "off", appear: "visible", react: true, offset: 0, shuffleSeed: 1, noMines: false, volume: 1,
-               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "palette", judgeFx: "stepgen", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, eggNames: true, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "quantize", noteStyle: "sheen", holdStyle: "palette", mineStyle: "palette", laneFilter: "darker",
+               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "classic", judgeFx: "classic", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, eggNames: false, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "quantize", noteStyle: "sheen", holdStyle: "classic", mineStyle: "classic", laneFilter: "darker",
                reduceFlash: false, hitFx: "full", booster: true, rulesKb: "j4", notes: "theme", mileLenient: "forgiving", mugenThemeArt: true, lifeMotif: "auto",
                jumpLinks: "auto",   // jump links (21): auto = in every layout beyond the column, always, off
                measureLines: "all", // beat / measure guides (21): all, numbered measures only, off
@@ -15129,7 +15130,7 @@ function modsSyncUi() {
   $("modJudge").value = String(mods.judgeLevel || 4);
   $("modNames").value = mods.names === "rules" ? "rules" : "classic";
   $("modJudgeColors").value = mods.judgeColors === "palette" ? "palette" : "classic";
-  $("modJudgeFx").value = ["stepgen", "gloss", "border", "classic"].includes(mods.judgeFx) ? mods.judgeFx : "stepgen";
+  $("modJudgeFx").value = ["stepgen", "gloss", "border", "classic"].includes(mods.judgeFx) ? mods.judgeFx : "classic";
   $("modUiSfx").value = mods.uiSfx ?? 0.5;
   $("modReduceFlash").checked = !!mods.reduceFlash; $("modHitFx").value = mods.hitFx || "full";
   $("modBooster").checked = mods.booster !== false;   // default auto/on
@@ -15142,7 +15143,7 @@ function modsSyncUi() {
   $("modFps").value = String(mods.fps || 0);
   $("modFpsShow").checked = mods.showFps !== false;
   $("modCredits").checked = mods.showCredits !== false;
-  if ($("modEggNames")) $("modEggNames").checked = mods.eggNames !== false;
+  if ($("modEggNames")) $("modEggNames").checked = !!mods.eggNames;
   if ($("modLyrics")) $("modLyrics").checked = mods.lyrics !== false;
   if ($("modLyricStyle")) $("modLyricStyle").value = LYRIC_STYLES.includes(mods.lyricStyle) ? mods.lyricStyle : "auto";
   if ($("modLyricPos")) $("modLyricPos").value = LYRIC_POSITIONS.includes(mods.lyricPos) ? mods.lyricPos : "auto";
@@ -26252,7 +26253,7 @@ function eggGuest() { return !!(document.body && document.body.classList.contain
 function eggLevel() { let v = null; try { v = (eggGuest() ? sessionStorage : localStorage).getItem(EGG_KEY); } catch (e) {} return EGG_LEVELS.includes(v) ? v : "normal"; }
 function eggSync() {
   const s = document.getElementById("modEggs"); if (s && s.value !== eggLevel()) s.value = eggLevel();
-  const n = document.getElementById("modEggNames"); if (n) n.checked = mods.eggNames !== false;
+  const n = document.getElementById("modEggNames"); if (n) n.checked = !!mods.eggNames;
 }
 function eggLevelSet(v) { if (!EGG_LEVELS.includes(v)) return false; try { (eggGuest() ? sessionStorage : localStorage).setItem(EGG_KEY, v); } catch (e) {} eggSync(); return true; }
 function eggOdds(p, table) {
@@ -26292,7 +26293,7 @@ function eggOdds(p, table) {
  *   (resetJudgements, 15). Shown as a vertical gauge in the high scores' column, the life side gauge's twin (eggGauge
  *   below); until D's 2026-11-11 follow-up it was a thin bar on the field canvas beside the lanes. */
 const EGG_MODES = ["meter", "own", "off"], EGG_MODE_KEY = "stepgen.eggMode";
-function eggMeterMode() { let v = null; try { v = (eggGuest() ? sessionStorage : localStorage).getItem(EGG_MODE_KEY); } catch (e) {} return EGG_MODES.includes(v) ? v : "meter"; }
+function eggMeterMode() { let v = null; try { v = (eggGuest() ? sessionStorage : localStorage).getItem(EGG_MODE_KEY); } catch (e) {} return EGG_MODES.includes(v) ? v : "own"; }
 // D's split (2026-11-10): (A) gags that pop up mid-song on their own -> eggOddsLive / eggLevelLive, off unless "own" (the
 // meter's milestones replace them); (B) rare per-song events decided at or before song start -> plain eggOdds, unchanged.
 // A sites: the ocean reef roll at 1:00 (60), sf's new rival past the half (74), the disassembler cats' gag rhythm (86).
@@ -26356,7 +26357,7 @@ function eggToastShow(text) {
     gEl.classList.add("eggPop");
     setTimeout(() => gEl.classList.remove("eggPop"), 700);
   }
-  if (mods.eggNames === false) return;
+  if (!mods.eggNames) return;
   let el = _egToastState.el || document.getElementById("egToast");
   if (!el && document.body) {
     el = document.createElement("div"); el.id = "egToast"; el.setAttribute("role", "status");
@@ -34924,24 +34925,42 @@ function disDrawMobileScene(g, L, w, h, el) {
   g.restore();
 }
 function disDrawMobileSmellyBar(g, C) {
-  // Drawn on the playfield canvas (above slop-veil so it stays crisp and bright!) in the open top band above receptors.
+  // Drawn on the playfield canvas (above slop-veil so it stays crisp and bright!) during active play (uiHidden)
+  // so it never sits behind #topbar / #hud when menus are visible.
   const vw = innerWidth || C.FW || 412;
   const codeUp = !!(typeof SMELLY === "object" && SMELLY.code && SMELLY.code.box && !SMELLY.code.done);
   if (vw >= 700 || disSmellyPopupActive() || codeUp) return;
-  const recTopY = C.recY - (C.noteSize || 48) * 0.62;
+  if (!document.body || !document.body.classList.contains("uiHidden")) return;
   const dockEl = document.getElementById("playDock"), sbEl = document.getElementById("scoreBox");
   const dockR = dockEl && getComputedStyle(dockEl).display !== "none" ? dockEl.getBoundingClientRect() : null;
   const sbR = sbEl && getComputedStyle(sbEl).display !== "none" ? sbEl.getBoundingClientRect() : null;
-  const leftEdge = dockR && dockR.top < 60 && dockR.width > 0 ? Math.round(dockR.right) + 6 : 8;
-  const rightEdge = sbR && sbR.top < 60 && sbR.width > 0 ? Math.round(sbR.left) - 6 : vw - 8;
-  const topY = -C.SY + 6;
-  const belowDockY = dockR && dockR.top < 60 ? Math.round(dockR.bottom - C.SY) + 5 : topY;
-  // Prefer wide bar right below SONG INFO (x=8..rightEdge) when there is >= 48px before receptors; else tuck neatly between SONG INFO and Score
-  const useWide = (recTopY - belowDockY) >= 52 && (rightEdge - 8) >= 200;
-  const wx = (useWide ? 8 : leftEdge) - C.SX;
-  const wy = useWide ? belowDockY : topY;
-  const ww = useWide ? Math.min(284, rightEdge - 8) : Math.max(128, rightEdge - leftEdge);
-  const wh = useWide ? Math.min(54, Math.max(46, Math.round(recTopY - wy - 6))) : Math.min(52, Math.max(44, Math.round(recTopY - wy - 6)));
+  let wx, wy, ww, wh, useWide;
+  if (C.rev) {
+    // Downscroll (receptors at bottom): #playDock & #scoreBox sit around top >= 80px,
+    // leaving y = 8..68 cleanly open along the top edge.
+    const topLim = Math.min(
+      dockR && dockR.width > 0 ? dockR.top : 80,
+      sbR && sbR.width > 0 ? sbR.top : 80
+    );
+    wh = Math.min(48, Math.max(40, Math.round(topLim - 14)));
+    if (wh < 38) return;
+    useWide = true;
+    wx = 8 - C.SX;
+    wy = -C.SY + 8;
+    ww = Math.min(284, vw - 16);
+  } else {
+    const recTopY = C.recY - (C.noteSize || 48) * 0.62;
+    const leftEdge = dockR && dockR.top < 60 && dockR.width > 0 ? Math.round(dockR.right) + 6 : 8;
+    const rightEdge = sbR && sbR.top < 60 && sbR.width > 0 ? Math.round(sbR.left) - 6 : vw - 8;
+    const topY = -C.SY + 6;
+    const belowDockY = dockR && dockR.top < 60 ? Math.round(dockR.bottom - C.SY) + 5 : topY;
+    // Prefer wide bar right below SONG INFO (x=8..rightEdge) when there is >= 52px before receptors; else tuck neatly between SONG INFO and Score
+    useWide = (recTopY - belowDockY) >= 52 && (rightEdge - 8) >= 200;
+    wx = (useWide ? 8 : leftEdge) - C.SX;
+    wy = useWide ? belowDockY : topY;
+    ww = useWide ? Math.min(284, rightEdge - 8) : Math.max(128, rightEdge - leftEdge);
+    wh = useWide ? Math.min(54, Math.max(46, Math.round(recTopY - wy - 6))) : Math.min(52, Math.max(44, Math.round(recTopY - wy - 6)));
+  }
   if (ww < 110 || wh < 38) return;
   const act = disStoryAct(), beat = disBeat(performance.now() / 1000);
   const rm = typeof mods === "object" && mods && mods.reduceFlash;
@@ -61071,12 +61090,18 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     list.replaceChildren(...rows);
   }
 
+  const QS_JUDGE_LABELS = { classic: "Classic", stepgen: "DDR Chrome", gloss: "Gloss", border: "Border" };
   function qsSyncToggles() {
-    const sc = qs("qsScrollBtn"), fl = qs("qsFlashBtn");
+    const sc = qs("qsScrollBtn"), fl = qs("qsFlashBtn"), jg = qs("qsJudgeBtn");
     if (sc && typeof mods === "object") {
       const lbl = mods.scroll === "reverse" ? "Downscroll" : mods.scroll === "normal" ? "Upscroll" : String(mods.scroll || "Upscroll");
       sc.textContent = "Scroll: " + lbl;
       sc.classList.toggle("on", mods.scroll === "reverse");
+    }
+    if (jg && typeof mods === "object") {
+      const fx = mods.judgeFx || "classic";
+      jg.textContent = "Style: " + (QS_JUDGE_LABELS[fx] || fx);
+      jg.classList.toggle("on", fx !== "classic");
     }
     if (fl && typeof mods === "object") {
       fl.textContent = "Reduced flashing: " + (mods.reduceFlash ? "On" : "Off");
@@ -61451,6 +61476,20 @@ tfx.id = null;   // recompile any spec compiled before these names were register
       if (typeof modsSyncUi === "function") modsSyncUi();
       qsSyncToggles();
     });
+    const jgBtn = qs("qsJudgeBtn");
+    if (jgBtn) jgBtn.addEventListener("click", () => {
+      if (typeof mods !== "object") return;
+      const order = ["classic", "stepgen", "gloss", "border"];
+      const next = order[(order.indexOf(mods.judgeFx || "classic") + 1) % order.length];
+      mods.judgeFx = next;
+      if (next === "classic") { mods.judgeColors = "classic"; mods.holdStyle = "classic"; mods.mineStyle = "classic"; }
+      else if (next === "stepgen") { mods.judgeColors = "palette"; mods.holdStyle = "palette"; mods.mineStyle = "palette"; }
+      if (typeof modsSave === "function") modsSave();
+      if (typeof modsSyncUi === "function") modsSyncUi();
+      if (typeof stylePresetSync === "function") stylePresetSync();
+      if (typeof updateScoreBox === "function") updateScoreBox();
+      qsSyncToggles();
+    });
     const flBtn = qs("qsFlashBtn");
     if (flBtn) flBtn.addEventListener("click", () => {
       if (typeof mods !== "object") return;
@@ -61744,7 +61783,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
         if (typeof judgeColor === "function") jCol = judgeColor(j0);
       }
     }
-    const jFx = (typeof mods === "object" && mods.judgeFx) || "stepgen";
+    const jFx = (typeof mods === "object" && mods.judgeFx) || "classic";
     const cbVal = Number((qs("comboSize") && qs("comboSize").value) || 84);
     drawSampleJudgment(g, 344, 48, w1Word, jCol, jFx, cbVal, 196);
     g.restore();
