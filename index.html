@@ -34025,9 +34025,11 @@ tfxListen("tap", (key, note) => {
 });
 tfxListen("milestone", () => {
   STUDIO.mile++; STUDIO.mileT = performance.now();
+  if (curPalette === "disassembler" && typeof smellyStoryStep === "function") smellyStoryStep("milestone");
 });
-onResetJudgements(() => {   // a new run (seek / retry / new song): the milestone count starts over
+onResetJudgements(() => {   // a new run (seek / retry / new song): the milestone count and Smelly's story arc start over
   STUDIO.mile = 0; STUDIO.mileT = -1e9; STUDIO.hits.length = 0; STUDIO.resMarks = 0; STUDIO.report = null;
+  if (typeof SMELLY === "object") SMELLY.chapter = 0;
 });
 function studioProbe() {   // test hook: what the studio scene kinds read
   const S = tfxSpec(true), kinds = S && S.scene ? S.scene.layers.map(L => L.kind) : [];
@@ -34383,12 +34385,12 @@ const DIS_SYMBOLS = ["v|Imports", " |  > KERNEL32.DLL", ">|Exports", "v|Function
   "f|    pick_lane", "f|    quantize_row", "f|    write_sm", "f|    FUN_00401f10", ">|Labels", ">|Classes", ">|Namespaces"];
 const DIS_EDGE_COL = { g: "#2e9e3e", r: "#d0342c", b: "#2f5fd0" };
 
-/* ---- noteskin dis-opcode: a byte cell with an arrow inlay and the lane's jump ---- */
+/* ---- noteskin dis-opcode: crisp directional arrows styled like a precision disassembler ---- */
 NS_PRESETS["dis-opcode"] = {
   draw: "dis-opcode",
-  scale: 0.95,
-  shape: { path: TFX_PATHS.rrect },
-  receptor: { path: TFX_PATHS.rrect + " " + NN_ARROW, w: 0.075, color: "#c9d3e3", pressed: "accent", glow: 0.5 },
+  scale: 0.96,
+  shape: { path: TFX_PATHS.arrow },
+  receptor: { path: TFX_PATHS.arrow, w: 0.088, color: "#c9d3e3", pressed: "accent", glow: 0.55 },
   hold: { style: "solid", color: "quant", width: 0.5, cap: 0.3, capStyle: "flat" },
   roll: { style: "stripes", color: "quant", width: 0.56 },
   mine: { style: "orb", color: "#ff5a4f", edge: "#d0342c", scale: 0.6 },   // R-0131: an orb in the red edge of the function graph (spikes took the dark link-blue accent, lost on the dark column); a light page rings it in the ink
@@ -34398,7 +34400,7 @@ nsOnCompile((P, nsk) => {
   if (!P || !nsk || typeof nsk !== "object") return P;
   const pre = typeof nsk.preset === "string" ? NS_PRESETS[nsk.preset] : null;
   P.disDraw = pre && pre.draw === "dis-opcode" ? "opcode" : null;
-  if (P.disDraw) P.key += "|dis";
+  if (P.disDraw) P.key += "|dis2";
   return P;
 });
 nsRegisterSkin(S => S.disDraw === "opcode", {
@@ -34411,22 +34413,31 @@ nsRegisterSkin(S => S.disDraw === "opcode", {
     const s = sizePx * S.scale, px = Math.ceil(s * 2.3);
     c = document.createElement("canvas"); c.width = c.height = px;
     const g = c.getContext("2d"); g.translate(px / 2, px / 2);
-    const R = s * 0.9, rr = R * 0.2;
-    const cell = () => { g.beginPath(); if (g.roundRect) g.roundRect(-R, -R, 2 * R, 2 * R, rr); else g.rect(-R, -R, 2 * R, 2 * R); };
-    // the cell: the quant colour lit from the top, a dark border, a light inner selection line
-    const gr = g.createLinearGradient(0, -R, 0, R);
-    gr.addColorStop(0, shade(body, 0.35)); gr.addColorStop(0.5, body); gr.addColorStop(1, shade(body, -0.22));
-    cell(); g.fillStyle = gr; g.fill();
-    g.lineWidth = Math.max(1.5, s * 0.08); g.strokeStyle = "#101318"; g.stroke();
-    g.save(); g.beginPath(); if (g.roundRect) g.roundRect(-R * 0.8, -R * 0.8, R * 1.6, R * 1.6, rr * 0.7); else g.rect(-R * 0.8, -R * 0.8, R * 1.6, R * 1.6);
-    g.lineWidth = Math.max(1, s * 0.035); g.strokeStyle = "rgba(255,255,255,.55)"; g.stroke(); g.restore();
-    // the direction cue: a dark arrow inlay turned to the lane
-    g.save(); g.rotate(ROT[col]); g.translate(0, -R * 0.06); g.scale(R * 0.95, R * 0.95);
-    g.fillStyle = "rgba(14,17,24,.88)"; g.fill(tfxPath(NN_ARROW)); g.restore();
-    // the lane's conditional jump, small, bottom-right, upright
-    const fs = Math.max(7, Math.round(R * 0.36));
-    g.font = `700 ${fs}px ${DIS_MONO}`; g.textAlign = "right"; g.textBaseline = "alphabetic";
-    g.fillStyle = "rgba(14,17,24,.82)"; g.fillText(DIS_JUMP[col & 3], R * 0.86, R * 0.86);
+    const R = s * 0.96;
+    const arrowP = tfxPath(TFX_PATHS.arrow);
+    const chevP = tfxPath(TFX_PATHS.chevron);
+    g.save();
+    g.rotate(ROT[col]);
+    g.scale(R, R);
+    g.lineJoin = "round"; g.lineCap = "round";
+    // crisp top-lit directional arrow in the quantization color (no square cube shell)
+    const gr = g.createLinearGradient(0, -1, 0, 1);
+    gr.addColorStop(0, shade(body, 0.36));
+    gr.addColorStop(0.52, body);
+    gr.addColorStop(1, shade(body, -0.24));
+    g.fillStyle = gr;
+    g.fill(arrowP);
+    // dark IDE ink outer contour so arrows stay razor-sharp over both dark lanes and flashes
+    g.lineWidth = Math.max(0.085, 1.8 / R);
+    g.strokeStyle = "#101318";
+    g.stroke(arrowP);
+    // bright inner chevron inlay for clean StepMania/DDR readability
+    g.fillStyle = "rgba(255,255,255,0.68)";
+    g.fill(chevP);
+    g.lineWidth = Math.max(0.032, 0.85 / R);
+    g.strokeStyle = "rgba(16,19,24,0.45)";
+    g.stroke(chevP);
+    g.restore();
     _nsSpr.set(key, c);
     return c;
   }
@@ -34689,11 +34700,127 @@ function disDraw(g, L, w, h, el) {
     const fi = DIS_SYMBOLS.map((s, i) => s[0] === "f" ? i : -1).filter(i => i >= 0), r = fi[Math.floor(beat / 4) % fi.length];
     g.fillStyle = Y.cursor; g.fillRect(G.bx, G.by + r * G.lh + 2, G.bw, G.lh);
     g.drawImage(A.text, G.bx, G.by, G.bw, A.text.height / dpr);
+    disDrawResidentSmelly(g, G, beat);
   }
+  g.restore();
+}
+/* Compact always-visible resident Smelly inside the Disassembler scene so players immediately
+ * see Smelly on both desktop (tucked in Symbol Tree's bottom-right corner) and mobile (clean
+ * top-left IDE badge above receptors), stepping aside whenever the full #disSmelly pop-up is up. */
+function disSmellyPopupActive() {
+  return !!(typeof SMELLY === "object" && SMELLY.fig && SMELLY.fig.box && !SMELLY.fig.done);
+}
+function disStoryAct() {
+  const idx = (typeof SMELLY === "object" && Number.isFinite(SMELLY.lastChapter))
+    ? SMELLY.lastChapter
+    : Math.min((typeof SMELLY_STORY !== "undefined" ? SMELLY_STORY.length : 1) - 1, STUDIO.mile || 0);
+  return (typeof SMELLY_STORY !== "undefined" && SMELLY_STORY[idx]) || { line: "this file is very stinky", short: ["[1/5] stinky file", "; 48MB invoice.iso"], note: "" };
+}
+function disDrawResidentSmelly(g, G, beat) {
+  if (disSmellyPopupActive() || G.bw < 130 || G.bh < 70) return;
+  const act = disStoryAct();
+  const fh = Math.max(44, Math.min(72, Math.round(G.bh * 0.52)));
+  const cardW = Math.round(fh * 0.88) + 18, cardH = fh + 28;
+  if (cardW > G.bw * 0.44 || cardH > G.bh - 6) return;
+  // Keep clear of #sideLife when it sits beside the left panes
+  const sl = document.getElementById("sideLife");
+  const slL = sl && sl.classList.contains("on") ? sl.getBoundingClientRect().left : Infinity;
+  const maxRight = Math.min(G.bx + G.bw - 6, slL - 8);
+  const cx = Math.max(G.bx + Math.round(G.bw * 0.48), Math.round(maxRight - cardW));
+  const cy = Math.round(G.by + Math.max(4, Math.min(G.bh - cardH - 4, G.bh * 0.12)));
+  const rm = typeof mods === "object" && mods && mods.reduceFlash;
+  const wv = rm ? 0 : Math.sin(beat * Math.PI * 2);
+  g.save();
+  g.fillStyle = "rgba(243,245,249,0.97)";
+  g.strokeStyle = "#9aa5b8";
+  g.lineWidth = 1;
+  g.fillRect(cx, cy, cardW, cardH);
+  g.strokeRect(cx + 0.5, cy + 0.5, cardW - 1, cardH - 1);
+  smellyFigure(g, cx + Math.round((cardW - fh * 0.6) / 2), cy + 3, fh, 0.72, wv);
+  g.fillStyle = "#2f5fd0";
+  g.font = `700 ${Math.max(8, Math.min(10, Math.round(G.fs * 0.82)))}px ${DIS_MONO}`;
+  g.textAlign = "center"; g.textBaseline = "bottom";
+  g.fillText("smelly", cx + cardW / 2, cy + cardH - 12);
+  g.fillStyle = "#3d4452";
+  g.font = `500 ${Math.max(7.5, Math.min(9, Math.round(G.fs * 0.72)))}px ${DIS_MONO}`;
+  g.fillText(act.short[0], cx + cardW / 2, cy + cardH - 2);
+  g.restore();
+}
+function disDrawMobileScene(g, L, w, h, el) {
+  // On narrow portrait screens (< 700px), replace the 4 squished 25%-wide desktop side panes
+  // with a crisp dark code-editor playfield backdrop (Smelly's mobile IDE bar draws above slop-veil in field overlay).
+  if (L.kind !== "dis-listing") return;
+  const beat = disBeat(el);
+  g.save();
+  g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+  g.fillStyle = "#121620";
+  g.fillRect(0, 0, w, h);
+  const fs = 10, lh = 16, n = DIS_LISTING.length;
+  const pos = (Math.floor(beat) % n) + studioEase((beat - Math.floor(beat)) / 0.3);
+  g.font = `${fs}px ${DIS_MONO}`; g.textBaseline = "top"; g.textAlign = "left";
+  const rowsVis = Math.ceil(h / lh) + 2;
+  const yStart = 96 - (pos % 1) * lh;
+  for (let i = 0; i < rowsVis; i++) {
+    const f = DIS_LISTING[(Math.floor(pos) + i) % n].split("|");
+    const y = yStart + i * lh;
+    if (y > h) break;
+    g.fillStyle = "rgba(154,165,184,0.11)";
+    if (f[0] === "I") g.fillText(`${f[1]}  ${(f[3] || "").padEnd(6)} ${f[4] || ""}`, 12, y);
+    else if (f[0] === "L") { g.fillStyle = "rgba(90,162,255,0.18)"; g.fillText(f[1] || "", 12, y); }
+  }
+  g.restore();
+}
+function disDrawMobileSmellyBar(g, C) {
+  // Drawn on the playfield canvas (above slop-veil so it stays crisp and bright!) in the open top band above receptors.
+  const vw = innerWidth || C.FW || 412;
+  const codeUp = !!(typeof SMELLY === "object" && SMELLY.code && SMELLY.code.box && !SMELLY.code.done);
+  if (vw >= 700 || disSmellyPopupActive() || codeUp) return;
+  const recTopY = C.recY - (C.noteSize || 48) * 0.62;
+  const dockEl = document.getElementById("playDock"), sbEl = document.getElementById("scoreBox");
+  const dockR = dockEl && getComputedStyle(dockEl).display !== "none" ? dockEl.getBoundingClientRect() : null;
+  const sbR = sbEl && getComputedStyle(sbEl).display !== "none" ? sbEl.getBoundingClientRect() : null;
+  const leftEdge = dockR && dockR.top < 60 && dockR.width > 0 ? Math.round(dockR.right) + 6 : 8;
+  const rightEdge = sbR && sbR.top < 60 && sbR.width > 0 ? Math.round(sbR.left) - 6 : vw - 8;
+  const topY = -C.SY + 6;
+  const belowDockY = dockR && dockR.top < 60 ? Math.round(dockR.bottom - C.SY) + 5 : topY;
+  // Prefer wide bar right below SONG INFO (x=8..rightEdge) when there is >= 48px before receptors; else tuck neatly between SONG INFO and Score
+  const useWide = (recTopY - belowDockY) >= 52 && (rightEdge - 8) >= 200;
+  const wx = (useWide ? 8 : leftEdge) - C.SX;
+  const wy = useWide ? belowDockY : topY;
+  const ww = useWide ? Math.min(284, rightEdge - 8) : Math.max(128, rightEdge - leftEdge);
+  const wh = useWide ? Math.min(54, Math.max(46, Math.round(recTopY - wy - 6))) : Math.min(52, Math.max(44, Math.round(recTopY - wy - 6)));
+  if (ww < 110 || wh < 38) return;
+  const act = disStoryAct(), beat = disBeat(performance.now() / 1000);
+  const rm = typeof mods === "object" && mods && mods.reduceFlash;
+  const pulse = SMELLY.last && (performance.now() - SMELLY.last.at) < 1200 && !rm ? Math.sin((performance.now() - SMELLY.last.at) / 1200 * Math.PI) : 0;
+  const tb = 14;
+  g.save();
+  g.translate(0, -pulse * 3);
+  g.fillStyle = "#ffffff"; g.fillRect(wx, wy, ww, wh);
+  const tg = g.createLinearGradient(0, wy, 0, wy + tb);
+  tg.addColorStop(0, "#e3e9f3"); tg.addColorStop(1, "#c7d1e2");
+  g.fillStyle = tg; g.fillRect(wx, wy, ww, tb);
+  g.strokeStyle = pulse > 0.05 ? "#2f5fd0" : "#9aa5b8"; g.lineWidth = pulse > 0.05 ? 1.5 : 1;
+  g.strokeRect(wx + 0.5, wy + 0.5, ww - 1, wh - 1);
+  g.fillStyle = "#9aa5b8"; g.fillRect(wx, wy + tb - 1, ww, 1);
+  g.font = `600 9px ${DIS_UI}`; g.fillStyle = "#1a1d24"; g.textAlign = "left"; g.textBaseline = "middle";
+  g.fillText(useWide ? "Smelly - invoice.iso" : "Smelly", wx + 6, wy + tb / 2 + 0.5);
+  const bodyY = wy + tb + 1, bodyH = wh - tb - 2;
+  const fh = Math.max(28, Math.min(36, bodyH));
+  smellyFigure(g, wx + 6, bodyY + Math.max(0, Math.round((bodyH - fh) / 2)), fh, 0.82, rm ? 0 : Math.sin(beat * Math.PI * 2));
+  const tx = wx + Math.round(fh * 0.68) + 12;
+  g.save();
+  g.beginPath(); g.rect(tx, bodyY, Math.max(16, wx + ww - tx - 5), bodyH); g.clip();
+  g.font = `700 9.5px ${DIS_MONO}`; g.fillStyle = "#000080"; g.textBaseline = "top";
+  g.fillText(useWide ? act.line : act.short[0], tx, bodyY + 4);
+  g.font = `500 9px ${DIS_MONO}`; g.fillStyle = "#3d4452";
+  g.fillText(useWide ? `[${(SMELLY.lastChapter || 0) + 1}/${SMELLY_STORY.length}] ${act.note}` : act.short[1], tx, bodyY + 17);
+  g.restore();
   g.restore();
 }
 sceneRegisterLayer(DIS_KINDS, {
   draw(g, L, w, h, el, env) {
+    if (w < 700) return disDrawMobileScene(g, L, w, h, el);
     return disDrawAny(g, L, w, h, el);
   }
 });
@@ -35245,6 +35372,7 @@ function disDrawReal(g, L, w, h, el, want) {
     const total = A.sym.length * G.lh + 4, sy = A.sel < 0 ? 0 : Math.max(0, Math.min(A.sel * G.lh - G.bh * 0.35, total - G.bh));
     if (A.sel >= 0) { g.fillStyle = R.cursor; g.fillRect(G.bx, G.by - sy + A.sel * G.lh + 2, G.bw, G.lh); }
     g.drawImage(A.text, G.bx, G.by - sy, G.bw, A.text.height / dpr);
+    disDrawResidentSmelly(g, G, beat);
   }
   g.restore();
 }
@@ -35298,7 +35426,15 @@ function studioDisProbe() {
  * a still wave. Both live on two DOM layers right above the scene canvas (under the notefield and every panel).
  * Test hook: smellyProbe(); fake idle clock SMELLY.skew (ms), the song-start roll SMELLY.seed / smellySeedFor(want). */
 const SMELLY_HELLO = "hello little people living inside of my computer";
-const SMELLY_LINES = ["time to bonk this with a stick", "this file is very stinky", "deborah from accounting opened the iso"];
+// 5-act sequential RE story arc: suspicious attachment -> Deborah clicks -> Deborah's excuse -> Smelly bonks -> case closed
+const SMELLY_STORY = [
+  { line: "this file is very stinky", short: ["[1/5] stinky file", "; 48MB invoice.iso"], note: "48 MB .iso for a PDF?!" },
+  { line: "deborah from accounting opened the iso", short: ["[2/5] deborah!!", "; opened invoice.iso"], note: "double-clicked invoice.pdf.exe" },
+  { line: "deborah: \"it literally said invoice!!\"", short: ["[3/5] \"it said", "; invoice!!\" -deb"], note: "IT ticket #4049 · URGENT" },
+  { line: "time to bonk this with a stick", short: ["[4/5] bonk stick", "; CefExecuteProcess"], note: "walking pixels -> defused" },
+  { line: "patched! accounting is on read-only now", short: ["[5/5] case closed", "; acct = read-only"], note: "safe until next Tuesday" },
+];
+const SMELLY_LINES = SMELLY_STORY.map(s => s.line);
 const DIS_BONK = [   // [kind, text]: L label, I instruction, C comment line
   ["L", "bonk_with_stick:"],
   ["I", "  lea    rsi, [s_invoice_iso]"],
@@ -35326,7 +35462,18 @@ const SMELLY_DUR = 4200, BONK_DUR = 5200, SMELLY_ODDS = 1 / 8, SMELLY_IDLE = 300
 const SMELLY_ODDS_BY = { off: 0, rare: SMELLY_ODDS, normal: 1 / 3, lots: 2 / 3, constant: 1 };
 const smellyOdds = () => eggOdds(SMELLY_ODDS, SMELLY_ODDS_BY);
 const SMELLY = { seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, skew: 0, inputAt: performance.now(), idleDone: false, wasPlaying: false,
-  fig: null, code: null, raf: 0, count: { smelly: 0, bonk: 0, start: 0, idle: 0 }, last: null };
+  chapter: 0, lastChapter: 0, fig: null, code: null, raf: 0, count: { smelly: 0, bonk: 0, start: 0, idle: 0 }, last: null };
+function smellyStoryStep(why) {
+  if (curPalette !== "disassembler" || !tfxOn() || eggLevel() === "off") return false;
+  if (innerWidth < 700) {
+    const idx = ((SMELLY.lastChapter || 0) + 1) % SMELLY_STORY.length;
+    SMELLY.lastChapter = idx; SMELLY.chapter = (idx + 1) % SMELLY_STORY.length;
+    SMELLY.last = { kind: "smelly", why: why || "story", at: performance.now() };
+    return true;
+  }
+  if (SMELLY.fig && SMELLY.fig.box && !SMELLY.fig.done) return false;
+  return smellyEgg("smelly", why || "story");
+}
 const smellyNow = () => performance.now() + SMELLY.skew;
 const smellyRM = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 function smellyRoll() { const r = studioRand(SMELLY.seed)(); SMELLY.seed = (Math.imul(SMELLY.seed, 1664525) + 1013904223) >>> 0; return r; }
@@ -35357,7 +35504,8 @@ function smellyKeepOut(text) {   // text: the judgment / combo rows too (Smelly)
   for (const id of SMELLY_PANELS) { const e = document.getElementById(id), r = e && tfxShown(e) ? tfxPainted(e) : null; if (r) out.push(r.slice(0, 4)); }
   const S = tfxSpec(true), V = text && lanes && S && S.scene ? S.scene.layers.find(l => l.veil) : null, A = app.layout;
   if (V && A && (LANE_FILTER[mods.laneFilter] ?? 0.55) > 0) {   // Smelly: the scene's dark veil behind the field (black ink on it does not read), its feather too
-    const e = A.laneW * (V.veil.pad + V.veil.feather); out.push([lanes[0] - e, 0, lanes[2] + e, innerHeight]);
+    const e = A.laneW * (V.veil.pad + V.veil.feather);
+    out.push([lanes[0] - e, 0, lanes[2] + e, innerHeight]);
   }
   if (text) for (const id of ["judgeBox", "comboBox"]) {
     const e = document.getElementById(id); if (!e || !tfxShown(e)) continue;
@@ -35502,14 +35650,15 @@ function smellyWrap(g, s, maxW) {
 }
 /* the layout for figure height FH, the bubble (wrapped lines) over the figure (side 0) or beside his head (side 1: to
  * the right, -1: to the left); sizes and positions in css px inside the box W x H */
-function smellyLayout(FH, line2, side) {
-  const fs = Math.max(10, Math.min(14, Math.round(FH * 0.055))), lh = Math.round(fs * 1.3), pad = Math.round(fs * 0.6);
+function smellyLayout(FH, line2, side, note) {
+  const fs = Math.max(9, Math.min(14, Math.round(FH * 0.055))), lh = Math.round(fs * 1.3), pad = Math.round(fs * 0.6);
   const g = disCanvas(1, 1, 1)[1]; g.font = `${fs}px ${DIS_MONO}`;
-  const maxW = side ? Math.max(fs * 12, Math.min(FH * 0.9, fs * 20)) : Math.max(fs * 12, Math.min(FH * 1.05, fs * 26));
+  const maxW = side ? Math.max(fs * 12, Math.min(FH * 1.25, fs * 22)) : Math.max(fs * 12, Math.min(FH * 1.05, fs * 26));
   const l1 = smellyWrap(g, SMELLY_HELLO, maxW), l2 = smellyWrap(g, line2, maxW);
-  const tw = Math.ceil(Math.max(...l1.concat(l2).map(s => g.measureText(s).width)));
-  const bw = tw + pad * 2, bh = (l1.length + l2.length) * lh + pad * 2 + Math.round(lh * 0.35), tail = Math.round(fs * 1.1);
-  const FW = Math.round(FH * 0.6), hr = FH * 0.21, o = { fs, lh, pad, l1, l2, bw, bh, tail, FW, FH, side };
+  const l3 = note ? smellyWrap(g, note, maxW) : [];
+  const tw = Math.ceil(Math.max(...l1.concat(l2, l3).map(s => g.measureText(s).width)));
+  const bw = tw + pad * 2, bh = (l1.length + l2.length + l3.length) * lh + pad * 2 + Math.round(lh * (l3.length ? 0.55 : 0.35)), tail = Math.round(fs * 1.1);
+  const FW = Math.round(FH * 0.6), hr = FH * 0.21, o = { fs, lh, pad, l1, l2, l3, bw, bh, tail, FW, FH, side };
   if (!side) {
     o.W = Math.max(FW, bw) + 4; o.H = bh + tail + FH + 4;
     o.fx = (o.W - FW) / 2; o.fy = bh + tail + 2; o.bx = Math.round((o.W - bw) / 2); o.by = 1;
@@ -35533,24 +35682,29 @@ function smellyFigEl() {
   if (code) code.after(c); else if (sc) sc.after(c); else document.body.appendChild(c);
   return c;
 }
-function smellyShow(why, li) {   // li: the SMELLY_LINES index to say (a cheat's variant), else one at random
-  const now = performance.now(), line2 = SMELLY_LINES[li >= 0 && li < SMELLY_LINES.length ? li : Math.floor(Math.random() * SMELLY_LINES.length) % SMELLY_LINES.length];
+function smellyShow(why, li) {   // li: explicit SMELLY_LINES index (cheat/remote), else walks SMELLY_STORY sequentially 0 -> 1 -> 2 -> 3 -> 4
+  const now = performance.now();
+  const explicit = li >= 0 && li < SMELLY_LINES.length;
+  const idx = explicit ? li : ((SMELLY.chapter || 0) % SMELLY_STORY.length);
+  if (!explicit && why !== "relayout") SMELLY.chapter = (idx + 1) % SMELLY_STORY.length;
+  SMELLY.lastChapter = idx;
+  const act = SMELLY_STORY[idx] || SMELLY_STORY[0];
+  const line2 = act.line;
   const Lp = smellyListing(), keep = smellyKeepOut(true);
   if (SMELLY.code && SMELLY.code.box) keep.push(SMELLY.code.box);
-  const anchor = Lp ? null : [innerWidth * 0.2, innerHeight * 0.6];
   let lay = null, box = null;
-  for (let k = 0.35; k >= SMELLY_MIN_K - 1e-6 && !box; k -= 0.01) {   // the whole figure (head to feet) in a free spot: 35 % of the height down to 22 %
+  for (let k = 0.35; k >= SMELLY_MIN_K - 1e-6 && !box; k -= 0.01) {   // the whole figure (head to feet) in a free spot, 35 % down to 22 %
     let bd = 1e18;
-    for (const side of [0, 1, -1]) {   // the bubble over him, else beside his head
-      const o = smellyLayout(Math.round(innerHeight * k), line2, side);
-      const A = anchor || [Lp.pane[2] + o.W / 2 + 10, Lp.pane[3] - o.H / 2];   // beside the Listing pane, standing on its bottom edge
+    for (const side of [0, 1, -1]) {   // bubble over him else beside his head (left/right)
+      const o = smellyLayout(Math.round(innerHeight * k), line2, side, `[${idx + 1}/${SMELLY_STORY.length}] ${act.note}`);
+      const A = Lp ? [Lp.pane[2] + o.W / 2 + 10, Lp.pane[3] - o.H / 2] : [innerWidth * 0.2, innerHeight * 0.6];   // beside the Listing pane, standing on its bottom edge
       const b = smellySpot(o.W, o.H, keep, A, 10);
       const d = b ? Math.hypot((b[0] + b[2]) / 2 - A[0], (b[1] + b[3]) / 2 - A[1]) : 1e18;
       if (b && d < bd) { bd = d; box = b; lay = o; }
     }
   }
   const c = smellyFigEl();
-  SMELLY.fig = { at: now, why, line2, box: box ? box.map(Math.round) : null, lay: box ? lay : null, rm: smellyRM(), dy: [], hidden: !box, beard: 0, drawn: 0, op: 0 };
+  SMELLY.fig = { at: now, why, line2, chapter: idx, note: act.note || "", box: box ? box.map(Math.round) : null, lay: box ? lay : null, rm: smellyRM(), dy: [], hidden: !box, beard: 0, drawn: 0, op: 0 };
   if (!box) { c.style.display = "none"; return false; }
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   c.width = Math.round(lay.W * dpr); c.height = Math.round(lay.H * dpr); c.style.width = lay.W + "px"; c.style.height = lay.H + "px";
@@ -35578,8 +35732,8 @@ function smellyDraw(F, t) {   // t: ms since the pop-up
   g.save(); g.translate(0, dy);
   smellyFigure(g, fx, fy, L.FH, wave, wv);
   g.restore();
-  // the speech bubble: the hello first, the second line a beat later
-  const bx = L.bx, by = L.by, show2 = t > 1100;
+  // the speech bubble: the hello first, the second line a beat later (immediate on mid-song story milestones)
+  const bx = L.bx, by = L.by, show2 = F.why === "milestone" || t > 1100;
   g.fillStyle = "#ffffff"; g.strokeStyle = "#111"; g.lineWidth = 1.6;
   g.beginPath(); g.roundRect ? g.roundRect(bx + 0.5, by + 0.5, L.bw - 1, L.bh - 1, Math.min(8, L.fs * 0.6)) : g.rect(bx + 0.5, by + 0.5, L.bw - 1, L.bh - 1);
   g.fill(); g.stroke();
@@ -35592,6 +35746,11 @@ function smellyDraw(F, t) {   // t: ms since the pop-up
   y += Math.round(L.lh * 0.35);
   g.fillStyle = "#2f5fd0";
   if (show2) for (const s of L.l2) { g.fillText(s, bx + L.pad, y); y += L.lh; }
+  if (show2 && L.l3 && L.l3.length) {
+    y += Math.round(L.lh * 0.18);
+    g.fillStyle = "#4a5a7a";
+    for (const s of L.l3) { g.fillText(s, bx + L.pad, y); y += L.lh; }
+  }
   F.drawn++; F.show2 = show2;
 }
 function smellyTick() {
@@ -35623,8 +35782,8 @@ function smellyTick() {
       const kr = K.find(r => smellyHit(F.box, r, 2));
       // a panel came up over him (the chrome on a click mid-song: the library): he is placed again (any size down to the smallest) with
       // his clock and saying kept, so the saying is still seen; no clear spot = he ducks out
-      if (kr && smellyShow(F.why, SMELLY_LINES.indexOf(F.line2))) {
-        const N = SMELLY.fig; N.at = F.at; N.drawn = F.drawn; N.moved = (F.moved || 0) + 1; N.moveBy = kr.map(Math.round);
+      if (kr && smellyShow("relayout", SMELLY_LINES.indexOf(F.line2))) {
+        const N = SMELLY.fig; N.at = F.at; N.why = F.why; N.drawn = F.drawn; N.moved = (F.moved || 0) + 1; N.moveBy = kr.map(Math.round);
       } else if (kr) {
         SMELLY.fig = F; F.done = true; F.ducked = true; F.duckBy = kr.map(Math.round); const c = document.getElementById("disSmelly"); if (c) c.style.display = "none";
       }
@@ -35728,6 +35887,7 @@ if (typeof tfxRegisterFieldOverlay === "function") {
     for (let y = 16; y < bot - 8; y += 24) { g.fillRect(x0 + 1, y, 4, 1); g.fillRect(x1 - 5, y, 4, 1); }
     g.fillStyle = "rgba(47,95,208,0.65)"; g.fillRect(x0, ry - 1, C.fieldW, 2);
     g.fillStyle = "#4fa3ff"; g.fillRect(x0 + 1, ry - 4, 3, 8);
+    disDrawMobileSmellyBar(g, C);
     return true;
   });
 }
