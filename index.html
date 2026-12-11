@@ -6288,7 +6288,74 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     right: 10px !important;
     height: 40px !important;
     min-height: 40px !important;
+    padding: 0 6px 0 12px !important;
+    gap: 5px !important;
     border-radius: 999px !important;
+    overflow: hidden !important;
+  }
+  body.phoneLandscape .tbBrand { font-size: 11.5px; margin-right: 0; }
+  body.phoneLandscape .tbBrandDim { display: none !important; }
+  body.phoneLandscape #topbar > button,
+  body.phoneLandscape #topbar select {
+    height: 30px !important;
+    min-height: 30px !important;
+    font-size: 11.5px !important;
+    padding: 0 10px !important;
+  }
+  body.phoneLandscape #topbar > button::before { content: none !important; display: none !important; }
+  body.phoneLandscape #topbar .tbIconBtn,
+  body.phoneLandscape #topbar #fsBtn {
+    width: 30px !important;
+    min-width: 30px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    flex: none !important;
+  }
+  body.phoneLandscape #topbar .tbStageBtn {
+    width: 30px !important;
+    min-width: 30px !important;
+    max-width: 30px !important;
+    padding: 0 !important;
+    justify-content: center;
+  }
+  body.phoneLandscape #topbar #stageBtnName { display: none !important; }
+  body.phoneLandscape #topbar .ctl { font-size: 0 !important; gap: 0 !important; }
+  body.phoneLandscape #topbar .tbModeCtl {
+    display: inline-flex !important;
+    margin-left: auto !important;
+    order: 0 !important;
+    flex: none !important;
+    width: auto !important;
+  }
+  body.phoneLandscape #topbar #chartSel {
+    max-width: 112px !important;
+    min-width: 68px !important;
+    padding: 0 18px 0 9px !important;
+  }
+  body.phoneLandscape #topbar #playMode {
+    width: auto !important;
+    max-width: 114px !important;
+    padding: 0 18px 0 9px !important;
+  }
+  body.phoneLandscape #topbar #seek {
+    flex: 1 1 32px !important;
+    min-width: 24px !important;
+    margin: 0 2px !important;
+  }
+  body.phoneLandscape #topbar #contCtl,
+  body.phoneLandscape #topbar #keysBtn,
+  body.phoneLandscape #topbar #ghostBtn,
+  body.phoneLandscape #topbar #swipeBtn {
+    display: none !important;
+  }
+  body.phoneLandscape #topbar #setupBtn { padding: 0 11px !important; }
+  @media (max-width: 1024px) and (min-width: 721px) {
+    .tbBrandTail { display: none !important; }
+    #topbar { gap: 5px !important; padding: 0 8px 0 14px !important; }
+    #topbar .ctl { font-size: 0 !important; gap: 0 !important; }
+    #topbar #contCtl { display: none !important; }
+    #topbar .tbStageBtn { max-width: 96px; }
+    #topbar #chartSel { max-width: 120px; min-width: 72px; }
   }
   body.phoneLandscape #quickDock,
   body.phonePortrait.hasSong #quickDock {
@@ -9550,7 +9617,7 @@ const LYRIC_STYLES = ["auto", "kinetic", "cyber", "graffiti", "fighter", "sakura
 const LYRIC_POSITIONS = ["auto", "left", "right"];
 const LYRIC_SIZES = ["compact", "normal", "large"];
 const mods = { speedMode: "C", turn: "off", appear: "visible", react: true, offset: 0, shuffleSeed: 1, noMines: false, volume: 1,
-               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "classic", judgeFx: "classic", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, eggNames: false, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "quantize", noteStyle: "sheen", holdStyle: "classic", mineStyle: "classic", laneFilter: "darker",
+               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "classic", judgeFx: "classic", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, eggNames: false, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "quantize", noteStyle: "sheen", holdStyle: "classic", mineStyle: "classic", laneFilter: "off",
                reduceFlash: false, hitFx: "full", booster: true, rulesKb: "j4", notes: "theme", mileLenient: "forgiving", mugenThemeArt: true, lifeMotif: "auto",
                jumpLinks: "auto",   // jump links (21): auto = in every layout beyond the column, always, off
                measureLines: "all", // beat / measure guides (21): all, numbered measures only, off
@@ -9592,6 +9659,7 @@ function modsLoad() {
   }
   mods.assistTick = !!mods.assistTick;
   if (!["off", "clap", "tick", "soft"].includes(mods.hitSound)) mods.hitSound = "off";
+  if (!(mods.laneFilter in LANE_FILTER)) mods.laneFilter = "off";
 }
 function modsSave() { try { localStorage.setItem("stepgen.mods", JSON.stringify(mods)); } catch (e) {} modsFlashClass(); }
 /* Chart types (kb1b, D's redefinition of keyboard-plan phase 1): there is no
@@ -12856,7 +12924,7 @@ function render(ts) {
   // --- the world behind the notefield (video / still backdrop) + reactive visualizer ---
   worldFrame(t, tim);
   drawViz(g, t, tim);
-  let lf = LANE_FILTER[mods.laneFilter] ?? 0.55;
+  let lf = LANE_FILTER[mods.laneFilter] ?? 0;
   if ((phoneP || phoneL) && !liteOn() && typeof sceneWant === "function" && sceneWant() && mods.laneFilter === "darker") lf = 0.42;
   const fieldOvDone = typeof tfxDrawFieldOverlay === "function" && tfxDrawFieldOverlay(g, {
     x0, laneW, fieldW, recY, noteSize, cx, etU, W, H, SX, SY, FW, FH,
@@ -15132,7 +15200,7 @@ function modsSyncUi() {
   $("modNoteStyle").value = ["sheen", "flat", "glow"].includes(mods.noteStyle) ? mods.noteStyle : "sheen";
   $("modHoldStyle").value = ["classic", "palette"].includes(mods.holdStyle) ? mods.holdStyle : "classic";
   $("modMineStyle").value = ["classic", "palette"].includes(mods.mineStyle) ? mods.mineStyle : "classic";
-  $("modLaneFilter").value = mods.laneFilter in LANE_FILTER ? mods.laneFilter : "darker";
+  $("modLaneFilter").value = mods.laneFilter in LANE_FILTER ? mods.laneFilter : "off";
   $("modReact").checked = !!mods.react; $("modMines").checked = !!mods.noMines;
   if (mods.rules === "itg") mods.rules = RULESET_DEFAULT;
   if (mods.rulesKb === "itg") mods.rulesKb = "j4";
@@ -28017,7 +28085,7 @@ function prideArcDraw(g, L, w, h, rf) {   // combo milestone: a rainbow painted 
 function prideVeilDraw(g, L, w, h) {   // readability: a dark strip behind the notefield (scaled by the lane-filter mod)
   const A = app.layout;
   if (!app.chart || !A || !A.fieldW) return;
-  const lf = (LANE_FILTER[mods.laneFilter] ?? 0.55) / 0.55;
+  const lf = (LANE_FILTER[mods.laneFilter] ?? 0) / 0.55;
   if (lf <= 0) return;
   const l = SX + A.x0 - A.laneW / 2, r = l + A.fieldW, pad = A.laneW * 1.2, c = tfxColor(L.color[0]);
   const rgb = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) || 0).join(",");
@@ -33470,7 +33538,7 @@ sceneRegisterLayer("slop-veil", {
   draw(g, L, w, h) {
     const A = app.layout;
     if (!app.chart || !A || !A.fieldW) return;
-    const lf = (LANE_FILTER[mods.laneFilter] ?? 0.55) / 0.55;
+    const lf = (LANE_FILTER[mods.laneFilter] ?? 0) / 0.55;
     if (lf <= 0) return;
     const l = SX + A.x0 - A.laneW / 2, r = l + A.fieldW, pad = A.laneW * L.veil.pad, fe = A.laneW * L.veil.feather;
     const key = [l, r, pad, fe, L.color[0], L.alpha, lf, w].join();
@@ -35728,7 +35796,7 @@ function smellyKeepOut(text) {   // text: the judgment / combo rows too (Smelly)
   if (lanes) out.push(lanes);
   for (const id of SMELLY_PANELS) { const e = document.getElementById(id), r = e && tfxShown(e) ? tfxPainted(e) : null; if (r) out.push(r.slice(0, 4)); }
   const S = tfxSpec(true), V = text && lanes && S && S.scene ? S.scene.layers.find(l => l.veil) : null, A = app.layout;
-  if (V && A && (LANE_FILTER[mods.laneFilter] ?? 0.55) > 0) {   // Smelly: the scene's dark veil behind the field (black ink on it does not read), its feather too
+  if (V && A && (LANE_FILTER[mods.laneFilter] ?? 0) > 0) {   // Smelly: the scene's dark veil behind the field (black ink on it does not read), its feather too
     const e = A.laneW * (V.veil.pad + V.veil.feather);
     out.push([lanes[0] - e, 0, lanes[2] + e, innerHeight]);
   }
@@ -71088,7 +71156,7 @@ function dcatTitles() {
   const cs = getComputedStyle(sc); if (sc.classList.contains("on") && (cs.display === "none" || +cs.opacity < 0.05)) return [];
   const S = tfxSpec(true), V = S && S.scene ? S.scene.layers.find(l => l.veil) : null, A = app.layout;
   let v = null;
-  if (V && A && A.fieldW && app.chart && (LANE_FILTER[mods.laneFilter] ?? 0.55) > 0) {
+  if (V && A && A.fieldW && app.chart && (LANE_FILTER[mods.laneFilter] ?? 0) > 0) {
     const s = slopVeilSpan(V, A); v = [s[0] - s[2] / 2, s[1] + s[2] / 2];   // its solid part + half the feather (a clipped veil: the lanes)
   }
   const out = (a, b) => v ? Math.max(0, Math.min(b, v[0]) - a) + Math.max(0, b - Math.max(a, v[1])) : b - a;
