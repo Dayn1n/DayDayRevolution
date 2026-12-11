@@ -3840,13 +3840,13 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   html.palSwap[data-open="sor"] #topbar, html.palSwap[data-open="sor"] #library, html.palSwap[data-open="sor"] #hud { animation: sorFlicker .7s steps(1); }
   @keyframes sorFlicker { 0% { opacity: .2; } 12% { opacity: 1; } 18% { opacity: .35; } 26% { opacity: 1; } 40% { opacity: .7; } 46% { opacity: 1; } }
 
-  /* -- qtile: tiling WM. Windows SNAP into place, no easing -- */
+  /* -- qtile (Midnight default): calm, smooth fade-lift on sheets -- */
   html[data-panel="qtile"] #modsPanel, html[data-panel="qtile"] #keysPanel, html[data-panel="qtile"] #mixPanel, html[data-panel="qtile"] #milkBrowser, html[data-panel="qtile"] #songPicker .spCard, html[data-panel="qtile"] .qsCard {
     background: var(--bg2); border: 1px solid var(--accent); border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
   }
   html[data-panel="qtile"] #songPicker .spChip.on, html[data-panel="qtile"] .qsActions button.primary { background: var(--accent); color: var(--bg); }
-  html[data-open="qtile"] #modsPanel:not([hidden]), html[data-open="qtile"] #keysPanel:not([hidden]), html[data-open="qtile"] body.drawerOpen #barDrawer, html[data-open="qtile"] #results.on .card, html.palSwap[data-open="qtile"] #topbar, html.palSwap[data-open="qtile"] #library, html.palSwap[data-open="qtile"] #hud { animation: qtSnap .12s steps(2); }
-  @keyframes qtSnap { from { opacity: .4; transform: scale(.985); } }
+  html[data-open="qtile"] #modsPanel:not([hidden]), html[data-open="qtile"] #keysPanel:not([hidden]), html[data-open="qtile"] body.drawerOpen #barDrawer, html[data-open="qtile"] #results.on .card, html.palSwap[data-open="qtile"] #topbar, html.palSwap[data-open="qtile"] #library, html.palSwap[data-open="qtile"] #hud { animation: qtSmooth 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes qtSmooth { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
   html.reduceFlash[data-open="qtile"] #modsPanel:not([hidden]), html.reduceFlash[data-open="qtile"] #keysPanel:not([hidden]),
   html.reduceFlash[data-open="qtile"] body.drawerOpen #barDrawer, html.reduceFlash[data-open="qtile"] #results.on .card,
   html.palSwap[data-open="qtile"].reduceFlash #topbar, html.palSwap[data-open="qtile"].reduceFlash #library, html.palSwap[data-open="qtile"].reduceFlash #hud { animation: none; }
@@ -4346,6 +4346,69 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.hasLibrary.libOpen #library {
     display: flex !important;
   }
+  body.libOpen #emptyMsg {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  body:not(.hasSong) #scoreBox,
+  body:not(.hasSong) #quickDock {
+    display: none !important;
+  }
+  /* Plane 2 focus: quiet Plane 1 telemetry while a modal sheet (Setup / Song Select) is open */
+  body.drawerOpen #scoreBox,
+  body.drawerOpen #sideLife,
+  body.drawerOpen #sideBoard,
+  body.drawerOpen #egGauge,
+  body.drawerOpen #playDock,
+  body.pickerOpen #scoreBox,
+  body.pickerOpen #sideLife,
+  body.pickerOpen #sideBoard,
+  body.pickerOpen #egGauge,
+  body.pickerOpen #playDock {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  /* Keep desktop MilkDrop/Song-Info dock clear of the bottom-centered paused #hud pill */
+  body.hasSong:not(.uiHidden):not(.phonePortrait):not(.phoneLandscape) #playDock {
+    bottom: 60px !important;
+  }
+  body.staticMode #libGenBtn,
+  body.staticMode #genPanel,
+  body.staticMode #qsGenBtn,
+  body.staticMode #setupGenBtn {
+    display: none !important;
+  }
+  #libAddBtn {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  /* Fullscreen exit chip: strictly hidden unless fullscreen is active */
+  #fsExitBtn {
+    display: none;
+    position: fixed;
+    top: 10px;
+    right: 14px;
+    z-index: 60;
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--sg-glass-strong);
+    border: 1px solid var(--sg-glass-rim);
+    color: var(--sg-glass-ink);
+    font: 500 11.5px/1 Inter, "Segoe UI", system-ui, sans-serif;
+    text-transform: none;
+    letter-spacing: 0;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+    transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 140ms ease;
+  }
+  #fsExitBtn::after { display: none !important; }
+  #fsExitBtn:hover { background: rgba(255, 255, 255, 0.16); }
+  body.fsActive #fsExitBtn { display: inline-flex; align-items: center; gap: 5px; }
+  body.fsActive.uiHidden #fsExitBtn { opacity: 0; pointer-events: none; }
 
   /* ---- 2. Single Floating Liquid-Glass Topbar Capsule ---- */
   :root #topbar {
@@ -4482,6 +4545,9 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     color: var(--sg-glass-muted);
     flex: none;
   }
+  #topbar .ctl[hidden] {
+    display: none !important;
+  }
   #topbar .tbModeCtl {
     margin-left: auto;
   }
@@ -4499,16 +4565,46 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     text-overflow: ellipsis;
   }
   #topbar #seek {
+    -webkit-appearance: none;
+    appearance: none;
     flex: 1 1 120px !important;
     min-width: 72px !important;
     height: 28px;
-    margin: 0 4px;
+    margin: 0 6px;
     padding: 0 !important;
-    background: transparent !important;
+    background: linear-gradient(rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.20)) center / 100% 4px no-repeat !important;
     border: 0 !important;
+    border-radius: 999px;
     box-shadow: none !important;
     accent-color: var(--accent);
     cursor: pointer;
+  }
+  #topbar #seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid rgba(14, 16, 22, 0.65);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+    transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  #topbar #seek:hover::-webkit-slider-thumb {
+    transform: scale(1.16);
+  }
+  #topbar #seek::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.20);
+  }
+  #topbar #seek::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid rgba(14, 16, 22, 0.65);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
   }
   body.hasSong #topbar .tbModeCtl {
     margin-left: 0;
@@ -4542,39 +4638,40 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     background: rgb(from var(--accent) r g b / 0.18) !important;
   }
 
-  /* ---- 3. Whisper-Quiet Floating Now-Playing Pill (#hud) ---- */
+  /* ---- 3. Whisper-Quiet Floating Now-Playing Pill (#hud, bottom-docked so receptors stay 100% clear) ---- */
   body:not(.hasSong) #hud {
     display: none !important;
   }
   :root body.hasSong #hud {
     position: fixed !important;
-    top: 72px;
+    top: auto !important;
+    bottom: 16px !important;
     left: 50%;
     right: auto;
     transform: translateX(-50%);
     z-index: 30;
     width: auto;
     max-width: min(860px, calc(100vw - 40px));
-    padding: 5px 16px !important;
+    padding: 6px 16px !important;
     margin: 0 !important;
     border-radius: 999px !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
     gap: 10px !important;
-    background: rgba(13, 15, 22, 0.92) !important;
+    background: rgba(13, 15, 22, 0.90) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     border: 1px solid rgba(255, 255, 255, 0.13) !important;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
     background-image: none !important;
-    transition: opacity 220ms ease, transform 220ms ease;
+    transition: opacity 200ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   body.hasSong.uiHidden #hud,
   body.hasSong.ghostMode #hud,
   body.hasSong.pickerOpen #hud,
   body.hasSong.drawerOpen #hud {
     opacity: 0 !important;
-    transform: translate(-50%, -14px) !important;
+    transform: translate(-50%, 16px) !important;
     pointer-events: none !important;
   }
   body.hasSong #hud .title {
@@ -4628,7 +4725,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     box-shadow: var(--sg-glass-shadow) !important;
   }
   body.editMode.hasSong #hud {
-    top: 126px;
+    top: 126px !important;
+    bottom: auto !important;
   }
 
   /* ---- 4. Sleek Floating Glass Loading Pill (#loadPill) ---- */
@@ -4696,18 +4794,18 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     transition: width 120ms linear;
   }
 
-  /* ---- 5. WaterFowlMafia-Style Minimal-to-Expanded Glass Hub (#emptyMsg .qsCard) ---- */
+  /* ---- 5. Centered Minimal-to-Expanded Glass Hub (#emptyMsg .qsCard) ---- */
   #emptyMsg {
     position: absolute;
     inset: 0;
     z-index: 12;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     justify-content: safe center;
-    padding: 84px clamp(20px, 5vw, 72px) 36px !important;
+    padding: 84px clamp(16px, 4vw, 48px) 36px !important;
     pointer-events: none;
-    transition: opacity 220ms ease, transform 220ms ease;
+    transition: opacity 200ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   body.ghostMode #emptyMsg,
   body.drawerOpen #emptyMsg,
@@ -5055,27 +5153,45 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   }
   .qsCard .qsThemes {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
     gap: 8px;
   }
   .qsCard .qsChip {
-    min-height: 38px;
-    padding: 6px 12px;
-    border-radius: 14px !important;
-    background: rgba(255, 255, 255, 0.07) !important;
-    border: 1px solid rgba(255, 255, 255, 0.13) !important;
+    min-height: 54px;
+    padding: 8px 10px;
+    border-radius: 12px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
     color: #fff !important;
-    font: 500 12.5px/1 Inter, "Segoe UI", system-ui, sans-serif !important;
+    font: 500 12.5px/1.15 Inter, "Segoe UI", system-ui, sans-serif !important;
     text-transform: none !important;
-    letter-spacing: 0 !important;
-    justify-content: flex-start;
+    letter-spacing: -0.01em !important;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 7px;
+    text-align: left;
+    transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+  }
+  .qsCard .qsChip .qsSwBar {
+    display: flex;
+    height: 7px;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .qsCard .qsChip .qsSwBar i {
+    flex: 1;
+    display: block;
   }
   .qsCard .qsChip:hover {
-    background: rgba(255, 255, 255, 0.15) !important;
-    border-color: rgba(255, 255, 255, 0.28) !important;
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.26) !important;
+    transform: translateY(-1px);
   }
   .qsCard .qsChip.on {
-    background: rgb(from var(--accent) r g b / 0.22) !important;
+    background: rgb(from var(--accent) r g b / 0.20) !important;
     border-color: var(--accent) !important;
   }
 
@@ -5365,8 +5481,10 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   @media (max-width: 640px) {
     #setupNav {
       flex-wrap: nowrap !important;
-      padding: 8px 12px !important;
+      padding: 8px 16px 8px 12px !important;
       scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(90deg, #000 0 calc(100% - 22px), transparent 100%);
+      mask-image: linear-gradient(90deg, #000 0 calc(100% - 22px), transparent 100%);
     }
     #barDrawer .snItem {
       flex: 0 0 auto;
@@ -5384,13 +5502,244 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     text-transform: none !important;
     letter-spacing: 0 !important;
     box-shadow: none !important;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
   }
-  #barDrawer .snItem.on {
+  #barDrawer .snItem::after { display: none !important; }
+  #barDrawer .snItem:hover {
+    background: rgba(255, 255, 255, 0.13) !important;
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+  }
+  #barDrawer .snItem.on,
+  #barDrawer .snItem[aria-current="page"],
+  #barDrawer .snItem.on:hover,
+  #barDrawer .snItem.on:focus {
     background: #fff !important;
     color: #0e1014 !important;
     border-color: #fff !important;
     font-weight: 600 !important;
     box-shadow: none !important;
+  }
+  #barDrawer .tgTab {
+    min-height: 30px;
+    padding: 0 12px;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: var(--sg-glass-muted) !important;
+    font: 500 12px/1 Inter, "Segoe UI", system-ui, sans-serif !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+  }
+  #barDrawer .tgTab::after { display: none !important; }
+  #barDrawer .tgTab:hover { background: rgba(255, 255, 255, 0.12) !important; color: #fff !important; }
+  #barDrawer .tgTab.on,
+  #barDrawer .tgTab.on:hover {
+    background: #fff !important;
+    color: #0e1014 !important;
+    border-color: #fff !important;
+    font-weight: 600 !important;
+  }
+  #barDrawer .tgCard {
+    border-radius: 12px !important;
+    background: rgba(255, 255, 255, 0.045) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    padding: 10px 12px !important;
+    gap: 8px !important;
+    transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+  }
+  #barDrawer .tgCard::after { display: none !important; }
+  #barDrawer .tgCard:hover {
+    background: rgba(255, 255, 255, 0.10) !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    transform: translateY(-1px);
+  }
+  #barDrawer .tgCard.on {
+    background: rgb(from var(--accent) r g b / 0.18) !important;
+    border-color: var(--accent) !important;
+  }
+  #barDrawer .tgBadges { display: none !important; }
+
+  /* Unified Pill Toggle Switches (replaces stark native white squares) */
+  #barDrawer input[type="checkbox"],
+  #milkBrowser input[type="checkbox"] {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    position: relative;
+    width: 40px !important;
+    height: 22px !important;
+    min-width: 40px;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    cursor: pointer;
+    flex: none;
+    transition: background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 160ms ease;
+  }
+  #barDrawer input[type="checkbox"]::after,
+  #milkBrowser input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease;
+  }
+  #barDrawer input[type="checkbox"]:checked,
+  #milkBrowser input[type="checkbox"]:checked {
+    background: var(--good, #2fe6a8) !important;
+    border-color: transparent !important;
+  }
+  #barDrawer input[type="checkbox"]:checked::after,
+  #milkBrowser input[type="checkbox"]:checked::after {
+    transform: translateX(18px);
+    background: #fff;
+  }
+  #barDrawer input[type="checkbox"]:focus-visible,
+  #milkBrowser input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Unified Dark Slim Scrollbars across all sheets & lists */
+  #setupBody, #setupNav, #songPicker .spWheel, #songPicker .spDetail, #libList, #milkBrowser .mbList {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+  #setupBody::-webkit-scrollbar,
+  #songPicker .spWheel::-webkit-scrollbar,
+  #songPicker .spDetail::-webkit-scrollbar,
+  #libList::-webkit-scrollbar,
+  #milkBrowser .mbList::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  #setupBody::-webkit-scrollbar-track,
+  #songPicker .spWheel::-webkit-scrollbar-track,
+  #songPicker .spDetail::-webkit-scrollbar-track,
+  #libList::-webkit-scrollbar-track,
+  #milkBrowser .mbList::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  #setupBody::-webkit-scrollbar-thumb,
+  #songPicker .spWheel::-webkit-scrollbar-thumb,
+  #songPicker .spDetail::-webkit-scrollbar-thumb,
+  #libList::-webkit-scrollbar-thumb,
+  #milkBrowser .mbList::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.20);
+    border-radius: 999px;
+  }
+  #setupBody::-webkit-scrollbar-thumb:hover,
+  #songPicker .spWheel::-webkit-scrollbar-thumb:hover,
+  #songPicker .spDetail::-webkit-scrollbar-thumb:hover,
+  #libList::-webkit-scrollbar-thumb:hover,
+  #milkBrowser .mbList::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.34);
+  }
+
+  /* Unified Surface Grammar for Neutral / Default Chrome (preserves all custom theme data-panel rules) */
+  #photoWarn {
+    background: rgba(8, 10, 14, 0.72) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  #photoWarnBox {
+    border-radius: 20px !important;
+    background: var(--sg-glass-strong) !important;
+    border: 1px solid var(--sg-glass-rim) !important;
+    box-shadow: var(--sg-glass-shadow) !important;
+    padding: 26px 28px !important;
+    gap: 14px !important;
+  }
+  #photoWarnBox h2 {
+    font: 600 17px/1.2 Inter, "Segoe UI", system-ui, sans-serif !important;
+    letter-spacing: -0.015em !important;
+    text-transform: none !important;
+    color: #fff !important;
+  }
+  #photoWarnBox p {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--sg-glass-muted) !important;
+  }
+  #photoWarnBtns button {
+    min-height: 44px;
+    border-radius: 999px !important;
+    font: 600 13.5px/1 Inter, "Segoe UI", system-ui, sans-serif !important;
+    text-transform: none !important;
+    letter-spacing: -0.01em !important;
+    box-shadow: none !important;
+    transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+  }
+  #photoWarnBtns button::after { display: none !important; }
+  #photoWarnOk {
+    background: #fff !important;
+    color: #0e1014 !important;
+    border: 1px solid #fff !important;
+  }
+  #photoWarnOk:hover { background: rgba(255, 255, 255, 0.90) !important; }
+  #photoWarnLow {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: var(--sg-glass-ink) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  }
+  #photoWarnLow:hover { background: rgba(255, 255, 255, 0.15) !important; }
+
+  :root:is(:not([data-panel]), [data-panel="qtile"]) #scoreBox,
+  :root:is(:not([data-panel]), [data-panel="qtile"]) #sideBoard,
+  :root:is(:not([data-panel]), [data-panel="qtile"]) #milkHud,
+  :root:is(:not([data-panel]), [data-panel="qtile"]) #results .card {
+    border-radius: 16px;
+    background: var(--sg-glass);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  :root:is(:not([data-panel]), [data-panel="qtile"]) #results .card {
+    border-radius: 22px;
+    background: var(--sg-glass-strong);
+  }
+  :root:is(:not([data-panel]), [data-panel="qtile"]) #sideBoard {
+    padding: 10px 14px;
+  }
+  :root:is(:not([data-panel]), [data-panel="qtile"]) #results .rBtns button {
+    border-radius: 999px;
+    min-height: 38px;
+    padding: 0 16px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  :root:is(:not([data-panel]), [data-panel="qtile"]) #results .rBtns button::after { display: none; }
+  /* Clean pill-style keycaps in Controls */
+  #keysPanel .kpKey,
+  #keysPanel .kpAdd {
+    border-radius: 10px !important;
+    min-height: 36px;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    font: 600 12.5px/1 Inter, "Segoe UI", system-ui, sans-serif !important;
+  }
+  #keysPanel .kpKey::after,
+  #keysPanel .kpAdd::after { display: none !important; }
+  #keysPanel .kpGroup {
+    font: 600 11px/1 Inter, "Segoe UI", system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    color: var(--sg-glass-muted);
+    margin-top: 12px;
+  }
+  #keysPanel .kpKbDetails {
+    margin-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 10px;
+  }
+  #keysPanel .kpKbDetails > summary {
+    cursor: pointer;
+    font: 500 12px/1.3 Inter, "Segoe UI", system-ui, sans-serif;
+    color: var(--sg-glass-muted);
+    list-style-position: inside;
   }
   #setupSearchWrap {
     padding: 10px 20px !important;
@@ -5757,8 +6106,39 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.phonePortrait #topbar #seek,
   body.phonePortrait #topbar #contCtl,
   body.phonePortrait #topbar #ghostBtn,
-  body.phonePortrait #topbar #swipeBtn {
+  body.phonePortrait #topbar #swipeBtn,
+  body.phonePortrait #topbar .tbModeCtl {
     display: none !important;
+  }
+  body.phonePortrait:not(.hasSong) #topbar #fsBtn {
+    margin-left: auto;
+  }
+  body.phonePortrait #milkHud {
+    display: none !important;
+  }
+  body.phonePortrait #judgeBox,
+  body.phonePortrait #judgeBox[data-fx] {
+    font-size: clamp(20px, 7.6vw, 34px) !important;
+    max-width: calc(100vw - 24px);
+    overflow: visible;
+  }
+  body.phonePortrait.uiHidden #playDock {
+    gap: 8px !important;
+    align-items: center !important;
+  }
+  body.phonePortrait.uiHidden #playDock #autoBadge {
+    position: static !important;
+    margin: 0 !important;
+  }
+  body.phonePortrait .qsRow:has(#qsKeys),
+  body.phonePortrait .qsFootDesktop {
+    display: none !important;
+  }
+  .qsFootTouch {
+    display: none;
+  }
+  body.phonePortrait .qsFootTouch {
+    display: block;
   }
   :root body.phonePortrait.hasSong:not(.hudRecLow) #hud {
     top: auto !important;
@@ -5776,7 +6156,12 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     border-radius: 999px !important;
     min-height: 34px !important;
   }
-  body.phonePortrait .tbBrandTail { display: none !important; }
+  body.phonePortrait .tbBrandDim { display: none !important; }
+  @media (max-width: 500px) {
+    .tbBrandDim { display: none !important; }
+    #topbar .tbModeCtl { display: none !important; }
+    body:not(.hasSong) #topbar #fsBtn { margin-left: auto; }
+  }
   @media (max-width: 640px) { .tbBrandTail { display: none !important; } }
   body.phonePortrait #hud:not(.open) .stat:has(#hTime) #hDur {
     display: none !important;
@@ -6130,7 +6515,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   <input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled>
   <label class="ctl tbModeCtl">mode
     <select id="playMode">
-      <option value="play" selected>Play</option>
+      <option value="play" selected>Standard</option>
       <option value="auto">Autoplay</option>
       <option value="edit">Edit</option>
       <option value="arcade" title="arcade: pick 3 songs in the library, they play in order; a full combo on any one earns an extra stage">Arcade (3)</option>
@@ -6160,7 +6545,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     <button id="setupClose" title="close setup (Esc)">close &#10005;</button>
   </div>
   <div id="setupSearchWrap">
-    <input id="setupSearch" type="search" placeholder="Search any setting (e.g. skin, arrow, theme, video, flash, egg, offset)..." spellcheck="false" autocomplete="off">
+    <input id="setupSearch" type="search" placeholder="Search settings…" spellcheck="false" autocomplete="off">
     <div id="setupSearchRes" hidden></div>
   </div>
   <nav id="setupNav" aria-label="setup categories">
@@ -6805,7 +7190,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   <div class="libGrp" data-grp="create">
   <div class="libLbl">add &amp; create</div>
   <div class="libRow">
-  <button id="libAddBtn" type="button" title="Add a .zip song/pack (best on Android &amp; iPhone) or select chart + audio files">+ add songs (.zip / files)</button>
+  <button id="libAddBtn" type="button" title="Add a .zip song/pack (best on Android &amp; iPhone) or select chart + audio files">+ Add Songs</button>
   <button id="libGenBtn" aria-controls="genPanel" aria-expanded="false" title="generate a chart from an audio/video file or URL (or just drop one anywhere)">✦ generate</button>
   <button id="libRegenBtn" hidden aria-controls="regenPanel" aria-expanded="false" title="regenerate the loaded song with the current models, at the ratings you set in the Generate panel (new copy; the original stays)">↻ regen</button>
   <span class="filebtn" id="newSongWrap" hidden title="new song from an audio file: a song folder under generated/ with an empty chart, opened in the editor"><button tabindex="-1">+ new song</button>
@@ -6954,7 +7339,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
           <button id="qsFlashBtn" type="button" class="qsPill">Reduced flashing: Off</button>
           <button id="qsSyncBtn" type="button" class="qsPill" title="Tap any key to 12 clicks to auto-calibrate audio offset">Tap Sync</button>
         </div>
-        <div class="qsFoot">Space play/pause &nbsp;·&nbsp; F2 songs &nbsp;·&nbsp; <span id="keyHint">D F J K / arrows</span> &nbsp;·&nbsp; Drop any folder</div>
+        <div class="qsFoot qsFootDesktop">Space play/pause &nbsp;·&nbsp; F2 songs &nbsp;·&nbsp; <span id="keyHint">D F J K / arrows</span> &nbsp;·&nbsp; Drop any folder</div>
+        <div class="qsFoot qsFootTouch">Tap the 4 lanes to play &nbsp;·&nbsp; Add .zip song packs anytime</div>
       </div>
       <div class="qsPane" data-qpane="songs" hidden>
         <div class="qsSongsSplit">
@@ -7152,7 +7538,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   </div>
   <div id="photoWarn" hidden>
     <div id="photoWarnBox" role="alertdialog" aria-labelledby="photoWarnTitle">
-      <h2 id="photoWarnTitle">PHOTOSENSITIVITY / SEIZURE WARNING</h2>
+      <h2 id="photoWarnTitle">Photosensitivity &amp; Seizure Warning</h2>
       <p>This game contains flashing lights, rapidly changing patterns and
       high-contrast visuals (MilkDrop backdrops, judgment flashes, background
       videos), which may trigger seizures in people with photosensitive
@@ -8801,7 +9187,7 @@ const LYRIC_STYLES = ["auto", "kinetic", "cyber", "graffiti", "fighter", "sakura
 const LYRIC_POSITIONS = ["auto", "left", "right"];
 const LYRIC_SIZES = ["compact", "normal", "large"];
 const mods = { speedMode: "C", turn: "off", appear: "visible", react: true, offset: 0, shuffleSeed: 1, noMines: false, volume: 1,
-               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "palette", judgeFx: "stepgen", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, eggNames: true, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "palette", noteStyle: "sheen", holdStyle: "palette", mineStyle: "palette", laneFilter: "darker",
+               rules: RULESET_DEFAULT, noFail: false, names: "classic", judgeColors: "palette", judgeFx: "stepgen", uiSfx: 0.5, rainbow: false, fps: 0, showFps: false, showCredits: true, eggNames: true, lyrics: true, lyricStyle: "auto", lyricPos: "auto", lyricSize: "normal", earlyLate: "off", errorBar: "off", errorBarTicks: 30, errorBarPos: "receptors", errorBarSize: "medium", judgeLevel: 4, rate: 1, scroll: "normal", noteColors: "quantize", noteStyle: "sheen", holdStyle: "palette", mineStyle: "palette", laneFilter: "darker",
                reduceFlash: false, hitFx: "full", booster: true, rulesKb: "j4", notes: "theme", mileLenient: "forgiving", mugenThemeArt: true, lifeMotif: "auto",
                jumpLinks: "auto",   // jump links (21): auto = in every layout beyond the column, always, off
                measureLines: "all", // beat / measure guides (21): all, numbered measures only, off
@@ -13583,9 +13969,11 @@ function bindFreeKbForPad() {
   for (const { code } of bindConflicts(false)) keyBinds = keyBinds.map(r => (r || []).filter(c => c !== code));
   saveBinds(); renderKeysPanel(); updateKeyHint();
 }
+const KEY_GLYPHS = { ArrowLeft: "←", ArrowDown: "↓", ArrowUp: "↑", ArrowRight: "→", Space: "Space", Backspace: "⌫", Enter: "↵", Tab: "Tab" };
 function keyLabel(code) {
-  if (code.startsWith("GPAX")) return "pad " + code.slice(4);
-  if (code.startsWith("GP")) return "pad " + code.slice(2);
+  if (KEY_GLYPHS[code]) return KEY_GLYPHS[code];
+  if (code.startsWith("GPAX")) return "Axis " + code.slice(4);
+  if (code.startsWith("GP")) return "Pad " + code.slice(2);
   return code.replace(/^Key/, "").replace(/^Digit/, "");
 }
 function updateKeyHint() {
@@ -13640,16 +14028,11 @@ function renderKeysPanel() {
     b.type = "button"; b.className = cls; b.textContent = text; if (title) b.title = title;
     b.addEventListener("click", fn); return b;
   };
-  // pad lanes + restart, then the keyboard lanes, then the actions
+  // pad lanes + restart, then actions, with optional separate keyboard-chart lanes tucked into a details drawer
   const order = keyBinds.map((_, i) => i);
-  order.splice(ACTION_ROW, 0, ...KB_DEFAULT_BINDS.map((_, i) => KB_ROW + i));
-  order.forEach(lane => {
+  let kbDet = null;
+  const appendLaneRow = (target, lane) => {
     const codes = bindRow(lane);
-    const g = lane >= KB_ROW ? "Keyboard lanes" : lane < ACTION_ROW ? "Gameplay" : BIND_ACTIONS[lane - ACTION_ROW].group;
-    if (g !== group) {
-      group = g;
-      const h = document.createElement("div"); h.className = "kpGroup"; h.textContent = g; rows.appendChild(h);
-    }
     const row = document.createElement("div");
     row.className = "kpRow" + (bindCapture === lane ? " capturing" : "");
     row.dataset.row = lane;
@@ -13668,14 +14051,29 @@ function renderKeysPanel() {
     const add = btn("kpAdd" + (bindCapture === lane ? " capturing" : ""), bindCapture === lane ? "press a key…" : "+",
       "add a key or pad button for " + rowLabel(lane), () => {
         bindCapture = bindCapture === lane ? -1 : lane; bindPending = null; bindMsg = "";
-        // a pad has no spare "cancel" button (every press binds): capture times out
         clearTimeout(renderKeysPanel._t);
         if (bindCapture === lane) renderKeysPanel._t = setTimeout(() => { if (bindCapture === lane) { bindCapture = -1; bindMsg = ""; renderKeysPanel(); } }, 10000);
         renderKeysPanel();
       });
     row.appendChild(add);
-    rows.appendChild(row);
+    target.appendChild(row);
+  };
+  order.forEach(lane => {
+    const g = lane < ACTION_ROW ? "Gameplay" : BIND_ACTIONS[lane - ACTION_ROW].group;
+    if (g !== group) {
+      group = g;
+      const h = document.createElement("div"); h.className = "kpGroup"; h.textContent = g; rows.appendChild(h);
+    }
+    appendLaneRow(rows, lane);
   });
+  kbDet = document.createElement("details");
+  kbDet.className = "kpKbDetails";
+  if (bindCapture >= KB_ROW || (bindPending && bindPending.row >= KB_ROW)) kbDet.open = true;
+  const kbSum = document.createElement("summary");
+  kbSum.textContent = "Separate keyboard-chart lanes (optional)";
+  kbDet.appendChild(kbSum);
+  for (let i = 0; i < KB_DEFAULT_BINDS.length; i++) appendLaneRow(kbDet, KB_ROW + i);
+  rows.appendChild(kbDet);
   // capture banner + conflict prompt: big targets, always with a way out
   const cap = $("kpCapture");
   cap.innerHTML = "";
@@ -13857,7 +14255,7 @@ window.addEventListener("keydown", e => {
     (tag === "INPUT" && !["range", "checkbox", "button", "file"].includes(e.target.type));
   if (typing) return; // let text/search/number fields receive keystrokes
   if (tag === "SELECT" || tag === "INPUT") e.target.blur();
-  if (e.code === "Escape") { // top-down overlay/drawer/picker unwind before poking chrome
+  if (e.code === "Escape" || e.key === "Escape") { // top-down overlay/drawer/picker unwind before poking chrome
     if (app.editMode && typeof edCloseKeys === "function" && edCloseKeys()) { e.preventDefault(); return; }
     if ($("milkBrowser") && !$("milkBrowser").hidden && typeof milkBrToggle === "function") { milkBrToggle(false); e.preventDefault(); return; }
     if ($("cheatPanel") && !$("cheatPanel").hidden && typeof cheatsPanel === "function") { cheatsPanel(false); e.preventDefault(); return; }
@@ -14268,7 +14666,7 @@ if ($("lifeMotifSel")) $("lifeMotifSel").addEventListener("change", () => { mods
    = glossy judgments + palette ramp on everything that has one; Classic = the
    plain old look; any individual change underneath flips this to Custom. */
 const STYLE_PRESETS = {
-  stepgen: { judgeFx: "stepgen", noteColors: "palette", noteStyle: "sheen",
+  stepgen: { judgeFx: "stepgen", noteColors: "quantize", noteStyle: "sheen",
              holdStyle: "palette", mineStyle: "palette", judgeColors: "palette" },
   classic: { judgeFx: "classic", noteColors: "quantize", noteStyle: "sheen",
              holdStyle: "classic", mineStyle: "classic", judgeColors: "classic" },
@@ -18012,7 +18410,7 @@ const THEME_DEFS = {
                    text: { milestone: "ROOT ACCESS", record: "THE GIBSON" },
                    // quant colours 4th..64th: magenta, electric cyan, violet, gold, mint, amber, ice blue, crisp terminal white (all >= 6.8:1 on dark void)
                    notes: ["#ff4fd8", "#38f5ff", "#b87cff", "#ffe054", "#66ffb2", "#ff8e53", "#7cb8ff", "#e2fff8"] },   // fx: 53-fx-street-gibson.js
-  qtile: { name: "qt", title: "qtile", parts: { open: "qtile" } },
+  qtile: { name: "midnight", title: "Midnight (Default)", parts: { open: "qtile" } },
   pso:   { name: "pso", title: "PSO", parts: { font: "pso", panel: "pso", open: "pso", select: "pso", combo: "pso", grade: "pso", beam: "pso", ambient: "pso" },
            text: { milestone: "PHOTON BLAST", record: "RARE DROP!" },
            // quant colours 4th..64th: photon red, photon blue, violet, gold, photon white, green, amber, steel (all >= 8:1 on near-black)
@@ -57358,7 +57756,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
   };
   const THEME_TITLES = {
     neon: "Neon", templeos: "TempleOS", windows98: "W98",
-    qtile: "Qtile", sor: "SOR", pso: "PSO",
+    qtile: "Midnight", sor: "SOR", pso: "PSO",
     sa2: "SA2", "sa2-dark": "SA2 Dark",
     jsrf: "JSRF", mvc2: "MVC2",
     sf: "SF", kof: "KOF", mgs: "MGS",
@@ -57414,13 +57812,13 @@ tfx.id = null;   // recompile any spec compiled before these names were register
       const b = el("button", "qsChip" + (id === cur ? " on" : ""));
       b.type = "button";
       b.dataset.theme = id;
-      const dots = el("span", "qsSwDots");
-      for (const idx of [0, 2, 4]) {
-        const d = el("i", "qsDot");
-        d.style.background = p[idx] || "#888888";
-        dots.appendChild(d);
+      const bar = el("span", "qsSwBar");
+      for (let idx = 0; idx < 5; idx++) {
+        const seg = el("i");
+        seg.style.background = p[idx] || "#333333";
+        bar.appendChild(seg);
       }
-      b.append(dots, el("span", null, themeDisplayName(id)));
+      b.append(bar, el("span", null, themeDisplayName(id)));
       b.addEventListener("click", () => {
         if (typeof palettePick === "function") palettePick(id);
         else if (typeof applyPalette === "function") applyPalette(id);
@@ -59788,7 +60186,7 @@ themeEvents.provide((id, def) => {
     handleKey: e => {
       if (!st.open) return false;
       const inSearch = e.target === ui.search;
-      if (e.code === "Escape") { e.preventDefault(); close(); return true; }
+      if (e.code === "Escape" || e.key === "Escape") { e.preventDefault(); close(); return true; }
       if (e.code === "ArrowUp") { e.preventDefault(); selectSongIndex(st.selIdx - 1, true); return true; }
       if (e.code === "ArrowDown") { e.preventDefault(); selectSongIndex(st.selIdx + 1, true); return true; }
       if (e.code === "PageUp") { e.preventDefault(); selectSongIndex(st.selIdx - 8, true); return true; }
