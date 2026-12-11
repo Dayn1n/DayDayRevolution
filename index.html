@@ -3105,7 +3105,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     flex-wrap: nowrap; align-items: center; gap: 0 8px; overflow: hidden; cursor: pointer;
   }
   body.phoneLandscape.uiHidden #hud { transform: translateY(16px); }
-  body.phoneLandscape #hud:not(.open) > :not(#hTitle):not(#hChart):not(.stat:has(#hTime)):not(#liteBtn) { display: none !important; }
+  body.phoneLandscape #hud:not(.open) > :not(#hTitle):not(#hChart):not(.stat:has(#hTime)) { display: none !important; }
   body.phoneLandscape #hud:not(.open) #hTitle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
   body.phoneLandscape #hud:not(.open) #hChart { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   body.phoneLandscape #hud.open { flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 10px; }
@@ -3119,7 +3119,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.phoneLandscape #setupSearchRes { left: 10px; right: 10px; }
   body.phoneLandscape #setupNav { display: none; }
   body.phoneLandscape #setupBody { padding: 8px 10px 12px; }
-  body.phoneLandscape:not(.uiHidden) #scoreBox { display: none !important; }
+  body.phoneLandscape:not(.uiHidden) #scoreBox,
+  body.phoneLandscape:not(.uiHidden) #egGauge { display: none !important; }
   :root body.phoneLandscape #scoreBox {
     top: 8px; right: 8px; width: auto; min-width: 116px; max-width: 148px; padding: 6px 10px 5px;
   }
@@ -5505,16 +5506,26 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     display: none !important;
   }
   @media (max-width: 640px) {
+    #setupHead {
+      padding: 10px 14px 8px !important;
+    }
     #setupNav {
-      flex-wrap: nowrap !important;
-      padding: 8px 16px 8px 12px !important;
-      scrollbar-width: none;
-      -webkit-mask-image: linear-gradient(90deg, #000 0 calc(100% - 22px), transparent 100%);
-      mask-image: linear-gradient(90deg, #000 0 calc(100% - 22px), transparent 100%);
+      flex-wrap: wrap !important;
+      padding: 8px 12px !important;
+      gap: 5px !important;
+      overflow-x: visible !important;
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
     }
     #barDrawer .snItem {
       flex: 0 0 auto;
       white-space: nowrap;
+      min-height: 30px !important;
+      padding: 0 10px !important;
+      font-size: 11.5px !important;
+    }
+    #setupSearchWrap {
+      padding: 8px 12px !important;
     }
   }
   #barDrawer .snItem {
@@ -6146,8 +6157,53 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.phonePortrait:not(.hasSong) #topbar #fsBtn {
     margin-left: auto;
   }
-  body.phonePortrait #milkHud {
+  /* Identical MilkDrop bar behavior on phone portrait & landscape:
+     hidden during active play so touch lanes & arrows stay clear;
+     compact single-row pill above the bottom song bar when paused/idle. */
+  body.phonePortrait.uiHidden #milkHud,
+  body.phoneLandscape.uiHidden #milkHud {
     display: none !important;
+  }
+  :root body.phonePortrait:not(.uiHidden) #milkHud,
+  :root body.phoneLandscape:not(.uiHidden) #milkHud {
+    position: fixed !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    bottom: 54px !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: calc(100vw - 16px) !important;
+    padding: 5px 8px !important;
+    gap: 6px !important;
+    border-radius: 999px !important;
+    --bar-btn-size: 32px;
+    --bar-cols: 8;
+    z-index: 18;
+  }
+  :root body.phoneLandscape:not(.uiHidden) #milkHud {
+    bottom: 48px !important;
+  }
+  :root body.phonePortrait.hudRecLow:not(.uiHidden) #milkHud {
+    bottom: 12px !important;
+  }
+  body.phonePortrait:not(.uiHidden) #milkHud .milkPreset,
+  body.phoneLandscape:not(.uiHidden) #milkHud .milkPreset {
+    display: none !important;
+  }
+  body.phonePortrait:not(.uiHidden) #milkHud .milkBtns,
+  body.phoneLandscape:not(.uiHidden) #milkHud .milkBtns {
+    flex-wrap: nowrap !important;
+    max-width: none !important;
+    gap: 4px !important;
+  }
+  body.phonePortrait:not(.uiHidden) #milkHud .milkBtns button,
+  body.phoneLandscape:not(.uiHidden) #milkHud .milkBtns button {
+    display: inline-flex !important;
+    min-height: 32px !important;
+    height: 32px !important;
+    width: 32px !important;
+    border-radius: 999px !important;
   }
   body.phonePortrait #judgeBox,
   body.phonePortrait #judgeBox[data-fx] {
@@ -6164,13 +6220,16 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     margin: 0 !important;
   }
   body.phonePortrait .qsRow:has(#qsKeys),
-  body.phonePortrait .qsFootDesktop {
+  body.phoneLandscape .qsRow:has(#qsKeys),
+  body.phonePortrait .qsFootDesktop,
+  body.phoneLandscape .qsFootDesktop {
     display: none !important;
   }
   .qsFootTouch {
     display: none;
   }
-  body.phonePortrait .qsFootTouch {
+  body.phonePortrait .qsFootTouch,
+  body.phoneLandscape .qsFootTouch {
     display: block;
   }
   :root body.phonePortrait.hasSong:not(.hudRecLow) #hud {
@@ -6209,7 +6268,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     display: inline-flex !important;
   }
 
-  /* Phone landscape keeps crisp single-row topbar and full-height playfield */
+  /* Phone landscape keeps crisp single-row topbar, full-height playfield, and 2-column Setup sheet */
   :root body.phoneLandscape #topbar {
     top: 6px !important;
     left: 10px !important;
@@ -6221,6 +6280,62 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.phoneLandscape #quickDock,
   body.phonePortrait.hasSong #quickDock {
     display: none !important;
+  }
+  :root body.phoneLandscape #barDrawer {
+    top: 50px !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 6px !important;
+    border-radius: 18px !important;
+    grid-template-columns: 152px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto minmax(0, 1fr) !important;
+    grid-template-areas: "head head" "nav search" "nav body" !important;
+  }
+  :root body.phoneLandscape #barDrawer:has(#setupHome:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: "head" "search" "body" !important;
+  }
+  body.phoneLandscape #setupHead {
+    padding: 6px 14px !important;
+  }
+  body.phoneLandscape #setupTitle {
+    font-size: 15px !important;
+  }
+  body.phoneLandscape #barDrawer #setupHead button {
+    min-height: 30px !important;
+  }
+  body.phoneLandscape #setupNav {
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    padding: 8px !important;
+    gap: 5px !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-bottom: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  body.phoneLandscape #barDrawer .snItem {
+    min-height: 34px !important;
+    padding: 0 11px !important;
+    border-radius: 10px !important;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.phoneLandscape #setupSearchWrap {
+    padding: 6px 12px !important;
+  }
+  body.phoneLandscape #setupSearch {
+    min-height: 32px !important;
+    height: 32px !important;
+    font-size: 12.5px !important;
+  }
+  body.phoneLandscape #setupBody {
+    padding: 8px 12px 12px !important;
   }
 
   /* ---- Clean Stage-Swap Glass Pill (auto-shown only for multi-stage themes) ---- */
@@ -6617,6 +6732,21 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
 
   <div id="modsPanel" class="setupPage" data-page="play" data-title="Play" hidden>
     <div class="sSec"><div class="sSecT">essentials</div>
+    <div class="mpRow"><span>play mode</span>
+      <select id="modPlayMode" title="Standard = play charts yourself; Autoplay = watch the chart play automatically; Edit = step chart editor; Arcade (3) = 3-song arcade set">
+        <option value="play">Standard</option>
+        <option value="auto">Autoplay</option>
+        <option value="edit">Edit</option>
+        <option value="arcade">Arcade (3)</option>
+      </select>
+      <span class="sHelp">Play yourself, watch Autoplay, edit steps, or start a 3-song Arcade set.</span></div>
+    <div class="mpRow"><span>next song</span>
+      <select id="modContMode" title="What plays next when a song finishes (and during continuous Autoplay)">
+        <option value="order">in order</option>
+        <option value="shuffle">shuffle folder</option>
+        <option value="library">shuffle library</option>
+      </select>
+      <span class="sHelp">What plays automatically after a song ends or during continuous Autoplay.</span></div>
     <div class="mpRow"><span>scroll speed</span>
       <div class="sCtl"><input type="range" id="speed" min="100" max="1500" step="25" value="450"><output id="speedOut">C450</output></div><span id="speedTime" class="sNow">load a song to see the time on screen</span>
       <span class="sHelp">How fast the arrows travel. Higher spreads the notes further apart.</span></div>
@@ -6747,6 +6877,9 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     <div class="mpRow"><span>theme mixer</span>
       <button id="mixBtn" class="mini" title="theme mixer: take any part (fonts, panels, how panels open, combo, grade, edge layer...) from any theme, edit the theme's words, save the mix as your own theme, export/import a theme file">open mixer…</button>
       <span class="sHelp">Take parts from different themes and save the mix as your own theme.</span></div>
+    <label class="mpRow"><span>ghost mode</span>
+      <input type="checkbox" id="modGhost" title="Hide floating menus to enjoy the stage backdrop cleanly (shortcut: G)">
+      <span class="sHelp">Hides floating menus so you can view the stage and backdrop cleanly.</span></label>
     </div>
     <div class="sSec"><div class="sSecT">arrows &amp; noteskin</div>
     <div id="lookPreviewWrap">
@@ -14216,6 +14349,7 @@ $("vol").addEventListener("input", () => { audio.setVolume($("vol").value / 100)
 volSyncUi();
 ui.playMode.addEventListener("change", () => {
   try { localStorage.setItem("stepgen.playMode", ui.playMode.value); } catch (e) {}   // R-0066: a refresh must not silently drop autoplay (mobile has no keys to play with)
+  const mpm = $("modPlayMode"); if (mpm && mpm.value !== ui.playMode.value) mpm.value = ui.playMode.value;
   app.playMode = ui.playMode.value === "play" || ui.playMode.value === "arcade";   // arcade (33) plays on the play-mode keys
   app.demoMode = ui.playMode.value === "auto";   // autoplay presents exactly like play (field centre, life bar, side panels)
   $("contCtl").hidden = !app.demoMode;   // the continue mode lives beside autoplay (its visualizer mode, 23 contArm)
@@ -14225,6 +14359,16 @@ ui.playMode.addEventListener("change", () => {
   onSeeked();
   updateScoreBox();
 });
+if ($("modPlayMode")) {
+  $("modPlayMode").value = ui.playMode.value;
+  $("modPlayMode").addEventListener("change", () => {
+    const v = $("modPlayMode").value;
+    if (ui.playMode.value !== v) {
+      ui.playMode.value = v;
+      ui.playMode.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+}
 /* R-0066: restore the mode across a refresh (Chrome restores the select's
  * value but the change event never fires, leaving app state in play mode
  * while the select says autoplay - on a phone with no keys that reads as
@@ -14649,6 +14793,8 @@ function ghostSync() {
       b.classList.toggle("on", on);
     }
   }
+  const mg = $("modGhost");
+  if (mg && mg.checked !== on) mg.checked = on;
 }
 function ghostToggle(force) {
   const on = typeof force === "boolean" ? force : !document.body.classList.contains("ghostMode");
@@ -14665,6 +14811,7 @@ for (const id of ["ghostBtn", "qsGhostBtn", "qdGhostBtn"]) {
   const b = $(id);
   if (b) b.addEventListener("click", () => ghostToggle());
 }
+if ($("modGhost")) $("modGhost").addEventListener("change", () => ghostToggle($("modGhost").checked));
 ghostSync();
 $("keysBtn").addEventListener("click", () => {   // setup > Keys & pad (a second click closes)
   const p = $("keysPanel");
@@ -14842,6 +14989,7 @@ function contSetMode(m) {
   contMode = m;
   try { localStorage.setItem("stepgen.contMode", m); } catch (e) {}
   const sel = $("contMode"); if (sel && sel.value !== m) sel.value = m;
+  const msel = $("modContMode"); if (msel && msel.value !== m) msel.value = m;
   if ($("results").classList.contains("on") && !(typeof arcade === "object" && arcade.on())) prepareNextCards();
 }
 function contChart(entry, meta) {   // same difficulty name, else the closest meter; Edits skipped
@@ -14932,6 +15080,10 @@ window.addEventListener("keydown", e => { if (contCancel()) { e.preventDefault()
 window.addEventListener("pointerdown", () => { contCancel(); }, true);
 $("contMode").value = contMode;
 $("contMode").addEventListener("change", e => contSetMode(e.target.value));
+if ($("modContMode")) {
+  $("modContMode").value = contMode;
+  $("modContMode").addEventListener("change", e => contSetMode(e.target.value));
+}
 $("rContMode").addEventListener("click", () => contSetMode(CONT_MODES[(CONT_MODES.indexOf(contMode) + 1) % CONT_MODES.length]));
 function prepareNextCards() {
   contCancel();
@@ -26398,6 +26550,7 @@ function eggMeterFrame(t, panel, cv) {   // per play frame, every layout (21); p
   eggGaugeSet(show);
   if (!show) {
     if (!cv || innerWidth >= 1024) { m.geo = null; return; }
+    if (typeof uiHiddenState !== "undefined" && !uiHiddenState && (document.body.classList.contains("phonePortrait") || document.body.classList.contains("phoneLandscape"))) { m.geo = null; return; }
     const [g, x0, laneW, fieldW, recY, W, H] = cv;
     const band = eggMeterBand(H, recY, laneW); if (!band) { m.geo = null; return; }
     const w = Math.max(5, Math.round(laneW * 0.1)), gap = Math.max(8, Math.round(laneW * 0.2));
@@ -61678,6 +61831,9 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     modLyricSize: "lyrics size font big large compact scale readable",
     modThemeFx: "theme effects lite off",
     modLite: "mobile phone battery performance full magic",
+    modPlayMode: "play mode standard autoplay edit arcade",
+    modContMode: "next song continue order shuffle folder library",
+    modGhost: "ghost mode hide menus stage view clean",
     modEggs: "easter eggs bonus meter gag",
     modEggMode: "easter egg mode meter own",
     modEggNames: "easter egg names alert toast popup hide silent",
@@ -80301,7 +80457,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
 if (!["auto", "on", "off"].includes(mods.lite)) mods.lite = "off";
 function liteOn() {   // the switch every gate reads (cheap: a class test)
   const v = typeof mods === "object" && mods ? mods.lite : "off";
-  return v === "on" || (v === "auto" && !!document.body && document.body.classList.contains("phonePortrait"));
+  return v === "on" || (v === "auto" && !!document.body && (document.body.classList.contains("phonePortrait") || document.body.classList.contains("phoneLandscape")));
 }
 function liteLayout() { return liteOn() && document.body.classList.contains("phonePortrait"); }
 const LITE_ROW_H = 28, LITE_LINE_H = 4, LITE_TITLE_MIN = 64;
