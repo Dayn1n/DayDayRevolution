@@ -531,11 +531,16 @@
   /* preset browser panel: fixed above the strip corner; opened from the
      strip's presets button or the drawer. Search + tabs + category chips
      (favourites first, "! Transition" never), 32px rows, per-row hearts. */
-  #milkBrowser { position: fixed; left: 18px; bottom: 96px; z-index: 40;
-    width: min(440px, calc(100vw - 36px)); max-height: min(66vh, 560px);
-    display: flex; flex-direction: column; gap: 8px; padding: 10px;
-    background: var(--panel); backdrop-filter: blur(var(--blur)) saturate(var(--sat));
+  #milkBrowser { position: fixed; left: 18px; bottom: 132px; z-index: 40;
+    width: min(440px, calc(100vw - 36px)); max-height: min(60vh, 520px);
+    display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow: hidden;
+    background: color-mix(in srgb, var(--bg2) 96%, var(--panel) 4%);
+    backdrop-filter: blur(var(--blur)) saturate(var(--sat));
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
     border: 1px solid var(--line-2); border-radius: 10px; }
+  body:not(.phonePortrait, .phoneLandscape) #milkBrowser {
+    bottom: 184px; max-height: min(56vh, calc(100vh - 256px));
+  }
   #milkBrowser[hidden] { display: none; }
   #milkQNote { font-size: 10px; color: var(--accent); white-space: nowrap; align-self: center; }   /* auto quality lowered this preset (34) */
   #milkQNote[hidden] { display: none; }
@@ -560,7 +565,7 @@
   /* chips: plain wrapping row, no inner scrollbox. Tabs carry all/favourites/
      history; chips are categories only. */
   #milkBrowser .mbChips { display: flex; gap: 4px; flex-wrap: wrap; flex: none; }
-  #milkBrowser .mbList { flex: 1 1 auto; overflow-y: auto; min-height: 120px;
+  #milkBrowser .mbList { flex: 1 1 auto; overflow-y: auto; min-height: 0;
     border: 1px solid var(--line-2); border-radius: 7px;
     scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
   #milkBrowser .mbList::-webkit-scrollbar { width: 8px; }
@@ -596,7 +601,7 @@
      can never touch the lanes, which are centred on the window in play. A 20 px
      gap still clears the field and gives long song credits the 16 px they were
      short at 1366 (kof cut "Dance Dance Revolution 3rdMIX (AC)" mid-word). */
-  #playDock { position: absolute; left: 18px; bottom: 14px; z-index: 6;
+  #playDock { position: absolute; left: 18px; bottom: 14px; z-index: 28;
     display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
   body.uiHidden #playDock { position: fixed; left: 18px; bottom: 14px;
     right: calc(100vw - var(--fieldLv, 100vw) + 20px); }
@@ -2967,7 +2972,9 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
      thin full-width strip under it (a 44 px touch box, a 3 px line). The song card is one slim line
      along the BOTTOM edge (title · chart · time) that a tap expands (artist, best, rename / delete),
      so nothing of the chrome but the top bar sits near the receptors. */
-  :root body.phonePortrait #topbar, :root body.phonePortrait #hud { position: fixed; left: 6px; right: 6px; z-index: 20; margin: 0; }
+  :root body.phonePortrait #topbar, :root body.phonePortrait #hud { position: fixed; left: 6px; right: 6px; margin: 0; }
+  :root body.phonePortrait #topbar { z-index: 36; }
+  :root body.phonePortrait #hud { z-index: 30; }
   :root body.phonePortrait #topbar { top: 6px; flex-wrap: wrap; gap: 4px; padding: 4px 6px 2px; border-radius: 10px; }
   body.phonePortrait #topbar > button { flex: none; width: 44px; min-width: 44px; padding: 0; font-size: 0; line-height: 1; }
   body.phonePortrait #topbar > button::before { font-size: 19px; line-height: 1; }
@@ -3091,8 +3098,20 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.hasLibrary.phoneLandscape.libOpen #library { display: flex; animation: libIn .22s ease; }
   body.hasLibrary.phoneLandscape #libTab { display: none !important; }
   :root body.phoneLandscape #topbar, :root body.phoneLandscape #hud {
-    position: fixed; left: 6px; right: 6px; z-index: 20; margin: 0;
+    position: fixed; left: 6px; right: 6px; margin: 0;
   }
+  :root body.phoneLandscape #topbar { z-index: 36; }
+  :root body.phoneLandscape #hud { z-index: 30; }
+  body.phoneLandscape #milkBrowser {
+    left: 8px; right: 8px; top: 52px; bottom: 8px; width: auto; max-height: none;
+    overflow: hidden; padding: 8px; gap: 6px;
+  }
+  body.phoneLandscape #milkBrowser .mbTabs button,
+  body.phoneLandscape #milkBrowser .mbChip,
+  body.phoneLandscape #milkBrowser #mbClose,
+  body.phoneLandscape #milkBrowser #mbResetBroken,
+  body.phoneLandscape #milkBrowser .mbUnbreak,
+  body.phoneLandscape #milkBrowser .mbHeart { min-height: 30px; }
   :root body.phoneLandscape #topbar {
     top: 4px; flex-wrap: nowrap; overflow-x: auto; gap: 4px; padding: 2px 6px; border-radius: 10px;
     scrollbar-width: none;
@@ -4393,6 +4412,11 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   }
   body.libOpen #emptyMsg {
     opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  body.libOpen #emptyMsg .qsCard,
+  body.libOpen #emptyMsg .qsCard * {
     pointer-events: none !important;
   }
   body:not(.hasSong) #scoreBox,
@@ -4409,8 +4433,15 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.pickerOpen #sideLife,
   body.pickerOpen #sideBoard,
   body.pickerOpen #egGauge,
-  body.pickerOpen #playDock {
+  body.pickerOpen #playDock,
+  body.libOpen #playDock {
     opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  body.drawerOpen #playDock *,
+  body.pickerOpen #playDock *,
+  body.libOpen #playDock * {
     pointer-events: none !important;
   }
   /* Keep desktop MilkDrop/Song-Info dock clear of the bottom-centered paused #hud pill */
@@ -4420,8 +4451,27 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.staticMode #libGenBtn,
   body.staticMode #genPanel,
   body.staticMode #qsGenBtn,
-  body.staticMode #setupGenBtn {
+  body.staticMode #setupGenBtn,
+  body.staticMode #makeSec,
+  body.staticMode #labSec,
+  body.staticMode #presetSec {
     display: none !important;
+  }
+  #libPickerRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #libPickerBtn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  #libCloseBtn {
+    flex: none;
+    min-width: 34px;
+    padding: 0 10px;
+    font-size: 16px;
+    line-height: 1;
   }
   #libAddBtn {
     overflow: hidden;
@@ -4430,13 +4480,13 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     min-width: 0;
   }
 
-  /* Fullscreen exit chip: strictly hidden unless fullscreen is active */
+  /* Fullscreen exit chip: clear of #topbar right edge so #setupBtn/#fsBtn stay clickable */
   #fsExitBtn {
     display: none;
     position: fixed;
-    top: 10px;
-    right: 14px;
-    z-index: 60;
+    top: 72px;
+    right: 20px;
+    z-index: 35;
     height: 32px;
     min-height: 32px;
     padding: 0 12px;
@@ -4450,6 +4500,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
     transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 140ms ease;
   }
+  body.phonePortrait #fsExitBtn { top: 58px; right: 10px; }
+  body.phoneLandscape #fsExitBtn { top: 52px; right: 10px; }
   #fsExitBtn::after { display: none !important; }
   #fsExitBtn:hover { background: rgba(255, 255, 255, 0.16); }
   body.fsActive #fsExitBtn { display: inline-flex; align-items: center; gap: 5px; }
@@ -4757,6 +4809,9 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   }
 
   /* Floating editor bar below topbar */
+  body.editMode #cv {
+    pointer-events: auto;
+  }
   body.editMode #editBar:not([hidden]) {
     position: fixed;
     top: 72px;
@@ -4857,6 +4912,15 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   body.drawerOpen #emptyMsg,
   body.pickerOpen #emptyMsg {
     opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  body.ghostMode #emptyMsg .qsCard,
+  body.ghostMode #emptyMsg .qsCard *,
+  body.drawerOpen #emptyMsg .qsCard,
+  body.drawerOpen #emptyMsg .qsCard *,
+  body.pickerOpen #emptyMsg .qsCard,
+  body.pickerOpen #emptyMsg .qsCard * {
     pointer-events: none !important;
   }
   :root .qsCard {
@@ -6198,7 +6262,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     border-radius: 999px !important;
     --bar-btn-size: 32px;
     --bar-cols: 8;
-    z-index: 18;
+    z-index: 28;
   }
   :root body.phoneLandscape:not(.uiHidden) #milkHud {
     bottom: 48px !important;
@@ -6301,6 +6365,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   }
   body.phoneLandscape .tbBrand { font-size: 11.5px; margin-right: 0; }
   body.phoneLandscape .tbBrandDim { display: none !important; }
+  body.phoneLandscape.hasSong .tbBrand { display: none !important; }
+  :root body.phoneLandscape.hasSong #topbar { padding-left: 6px !important; }
   body.phoneLandscape #topbar > button,
   body.phoneLandscape #topbar select {
     height: 30px !important;
@@ -6598,10 +6664,14 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   }
 
   /* ---- Instant Glass Pause Pill (mid-song pause only) ---- */
+  :root body.phonePortrait.ghostMode #topbar #ghostBtn,
+  :root body.phoneLandscape.ghostMode #topbar #ghostBtn {
+    display: inline-flex !important;
+  }
   #pauseGlass {
     position: fixed;
     inset: 0;
-    z-index: 42;
+    z-index: 26;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -6611,6 +6681,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   #pauseGlass[hidden] { display: none !important; }
   #pauseGlass .pgCard {
     width: min(368px, calc(100vw - 32px));
+    max-height: calc(100vh - 110px);
+    overflow-y: auto;
     padding: 20px 22px;
     border-radius: 22px;
     background: var(--sg-glass, rgba(16, 18, 26, 0.78));
@@ -6640,7 +6712,8 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
     text-overflow: ellipsis;
   }
   #pauseGlass .pgActions {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
   #pauseGlass .pgActions button {
@@ -6763,7 +6836,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   <button id="keysBtn" title="Configure play-mode keys (keyboard + gamepad / dance pad)">&#9000; Keys</button>
   <button id="stageBtn" type="button" class="tbStageBtn" hidden title="Swap stage backdrop (click for next stage)"><span class="tbStageIco" aria-hidden="true">&#9672;</span><span id="stageBtnName">Stage</span></button>
   <button id="swipeBtn" hidden aria-pressed="false" title="save this song + chart to the swipe file (Y)">♥</button>
-  <button id="ghostBtn" type="button" class="tbIconBtn" aria-pressed="false" title="Ghost mode: hide menus to view the stage (G)"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10s2.8-4.5 7-4.5S17 10 17 10s-2.8 4.5-7 4.5S3 10 3 10z"/><circle cx="10" cy="10" r="2.2"/></svg></button>
+  <button id="ghostBtn" type="button" class="tbIconBtn" aria-pressed="false" title="Ghost mode: hide menus to view the stage"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10s2.8-4.5 7-4.5S17 10 17 10s-2.8 4.5-7 4.5S3 10 3 10z"/><circle cx="10" cy="10" r="2.2"/></svg></button>
   <button id="fsBtn" type="button" class="tbIconBtn" aria-pressed="false" data-fs="0" title="Toggle fullscreen">&#x26F6;</button>
   <button id="setupBtn" title="Settings: speed, theme, audio, controls, files">Setup</button>
 </div>
@@ -6964,7 +7037,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
       <button id="mixBtn" class="mini" title="theme mixer: take any part (fonts, panels, how panels open, combo, grade, edge layer...) from any theme, edit the theme's words, save the mix as your own theme, export/import a theme file">open mixer…</button>
       <span class="sHelp">Take parts from different themes and save the mix as your own theme.</span></div>
     <label class="mpRow"><span>ghost mode</span>
-      <input type="checkbox" id="modGhost" title="Hide floating menus to enjoy the stage backdrop cleanly (shortcut: G)">
+      <input type="checkbox" id="modGhost" title="Hide floating menus to enjoy the stage backdrop cleanly">
       <span class="sHelp">Hides floating menus so you can view the stage and backdrop cleanly.</span></label>
     </div>
     <div class="sSec"><div class="sSecT">arrows &amp; noteskin</div>
@@ -7406,7 +7479,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
   </div>
   <div class="libGrp" data-grp="browse">
   <div class="libLbl">browse</div>
-  <div class="libRow" id="libPickerRow"><button id="libPickerBtn" title="Open full-stage Etterna-style song picker with live audio previews">&#9835; full song picker &amp; previews</button></div>
+  <div class="libRow" id="libPickerRow"><button id="libPickerBtn" title="Open full-stage Etterna-style song picker with live audio previews">&#9835; full song picker &amp; previews</button><button id="libCloseBtn" type="button" title="Close library" aria-label="Close library">&times;</button></div>
   <div id="libFilterWrap"><span id="libFilterBox">
   <input id="libFilter" type="search" placeholder="search songs  ( / )" spellcheck="false"
          title="words match title/artist/pack; m9 or m8-11 = a chart with that meter; beginner/easy/medium/hard/challenge; unplayed / cleared / failed = your history on that chart. msd24 or msd20-25 = a chart with that MSD (MinaCalc); stream / jumpstream / handstream / jackspeed / chordjack / technical (js hs jacks cj tech) = a keyboard chart led by that skillset (with the keyboard filter on: only those). / focuses the box, Esc clears it, Up/Down walk the matches">
@@ -7677,6 +7750,7 @@ html.reduceFlash #lyricBar #lyricProg::after { transition: none !important; }
         <button id="pgResume" type="button" class="primary">&#9654; Resume</button>
         <button id="pgRestart" type="button">&#8634; Restart</button>
         <button id="pgSongs" type="button">&#9835; Songs</button>
+        <button id="pgSetup" type="button">&#9881; Setup</button>
       </div>
       <div class="pgSpeedRow">
         <span class="pgLbl">Speed</span>
@@ -8440,7 +8514,7 @@ function parseSimfile(text, iniMeta) {
         case "DIFFICULTY":  chart.difficulty = val.trim(); break;
         case "METER":       chart.meter = parseInt(val, 10) || 0; break;
         case "DESCRIPTION": case "CREDIT": if (key === "CREDIT") chart.credit = val.trim(); if (!chart.description) chart.description = val.trim(); break;
-        case "OFFSET":      chart.offset = parseFloat(val); break;
+        case "OFFSET":      { const v = parseFloat(val); if (isFinite(v)) chart.offset = v; break; }
         case "BPMS":        if (val.trim()) chart.bpms = parseBeatValueList(val); break;
         case "STOPS":       if (val.trim()) chart.stops = parseBeatValueList(val); break;
         case "DELAYS": case "WARPS":
@@ -9097,6 +9171,15 @@ const audio = {
         this._devWatch = true;   // a device switch (FiiO / HyperX / monitor) changes the latency: measure it again
         try { navigator.mediaDevices.addEventListener("devicechange", () => this._latReset()); } catch (e) {}
       }
+      if (!this._gesWatch) {
+        this._gesWatch = true;
+        const resumeIfPlaying = () => {
+          if (this.playing && this.ctx && (this.ctx.state === "suspended" || this.ctx.state === "interrupted")) {
+            this.ctx.resume().catch(() => {});
+          }
+        };
+        for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, resumeIfPlaying, { passive: true, capture: true });
+      }
     }
     return this.ctx;
   },
@@ -9107,9 +9190,9 @@ const audio = {
     if (ctx.state === "closed") this.recover("closed");
     else if (ctx.state !== "running" && this.playing) ctx.resume().catch(() => {});   // suspended / interrupted under a playing song
   },
-  _watch() {   // every 500 ms: a playing song whose clock does not move gets a new context
+  _watch() {   // every 500 ms: a playing song whose running clock stalls gets a new context
     const ctx = this.ctx, now = performance.now();
-    if (!ctx || !this.playing) { this._seen = { ct: -1, at: now }; return; }
+    if (!ctx || !this.playing || document.hidden) { this._seen = { ct: -1, at: now }; return; }
     if (ctx.state === "closed") { this.recover("closed"); return; }
     const ct = ctx.currentTime;
     if (ct !== this._seen.ct) {
@@ -9117,8 +9200,14 @@ const audio = {
       if (this._fails && now - this._recoverAt > 3000) { this._fails = 0; this._gaveUp = false; }   // it took: arm the retries again
       return;
     }
-    if (ctx.state !== "running") ctx.resume().catch(() => {});
-    if (now - this._seen.at >= AUDIO_STALL_MS) this.recover(ctx.state === "running" ? "clock stalled" : ctx.state);
+    if (ctx.state !== "running") {
+      // suspended / interrupted on mobile: never destroy & recreate inside timer (loses user gesture);
+      // resume softly here and on next pointer/key gesture.
+      ctx.resume().catch(() => {});
+      this._seen.at = now;
+      return;
+    }
+    if (now - this._seen.at >= AUDIO_STALL_MS) this.recover("clock stalled");
   },
   /** Replace a dead context (closed, stalled, erroring, a decode that failed on it):
    *  the song keeps its place and plays on if it was playing. Two tries, then one
@@ -9705,7 +9794,8 @@ judgeSync();
 audio.rate = mods.rate;   // persisted music rate (the transport slider writes mods.rate)
 // song clock as the player experiences it: global offset + this chart's own
 // nudge (ITG's per-song offset, F6 in Simply Love; here [ and ] during play)
-const gameNow = () => audio.now() - mods.offset - songOffset();
+const totalOffset = () => (mods.offset || 0) + songOffset();
+const gameNow = () => audio.now() - totalOffset();
 // A4 (arcade card 4): judge an input at its own timestamp instead of the
 // handler / rAF poll time. evPerf is ms in the performance.now() domain
 // (KeyboardEvent.timeStamp and Gamepad.timestamp; Chrome sets both at the
@@ -9718,14 +9808,25 @@ function gameNowAt(evPerf) {
   return g + clampEvDelta((evPerf - performance.now()) / 1000 * audio.rate);
 }
 function songOffsetKey() { const k = chartKey(); return k ? k.split("|").slice(0, 3).join("|") : null; }
-function loadSongOffsets() { try { return JSON.parse(localStorage.getItem("stepgen.songoffset")) || {}; } catch (e) { return {}; } }
+let _songOffsetRaw = null, _songOffsetCache = null;
+function invalidateSongOffsets() { _songOffsetRaw = null; _songOffsetCache = null; }
+function loadSongOffsets() {
+  try {
+    const raw = localStorage.getItem("stepgen.songoffset") || "";
+    if (_songOffsetCache && raw === _songOffsetRaw) return _songOffsetCache;
+    _songOffsetRaw = raw;
+    _songOffsetCache = (raw ? JSON.parse(raw) : null) || {};
+  } catch (e) { _songOffsetRaw = ""; _songOffsetCache = {}; }
+  return _songOffsetCache;
+}
 function songOffset() { const k = app.chart ? songOffsetKey() : null; return k ? (loadSongOffsets()[k] || 0) : 0; }
 function nudgeSongOffset(deltaS) {
   const k = songOffsetKey(); if (!k) return;
-  const all = loadSongOffsets();
+  const all = { ...loadSongOffsets() };
   const v = Math.round(((all[k] || 0) + deltaS) * 1000) / 1000;
   if (v) all[k] = v; else delete all[k];
   try { localStorage.setItem("stepgen.songoffset", JSON.stringify(all)); } catch (e) {}
+  invalidateSongOffsets();
   const ms = Math.round(v * 1000);
   showJudgeText(`song offset ${ms >= 0 ? "+" : ""}${ms} ms`, "#d8f4ff");
   updateHudOffset();
@@ -9876,7 +9977,7 @@ function buildRuntimeChart(song, c) {
   // null-synced player), so judge them 9 ms later, as ITGmania does.
   const syncShift = app.libEntry && app.libEntry.sync === "ITG" ? -SYNC_BIAS_S : 0;
   const timing = buildTiming(
-    (c.offset !== undefined ? c.offset : song.offset) + syncShift,
+    (typeof c.offset === "number" && isFinite(c.offset) ? c.offset : song.offset) + syncShift,
     c.bpms && c.bpms.length ? c.bpms : song.bpms,
     c.stops !== undefined ? c.stops : song.stops);
   const perm = turnPermutation(app.editMode ? "off" : mods.turn);   // the editor shows the chart as written
@@ -9949,11 +10050,14 @@ function resetJudgements(fromTime) {
   app.lifeLog = []; app.lifeLogT = -1e9; app.resultsShown = false;
   $("results").classList.remove("on");
   if (app.chart) {
+    let skipped = 0;
     for (const n of app.chart.hitNotes) {
       n.judged = n.time < fromTime - 0.001;
+      if (n.judged) skipped++;
       n.heldOk = false; n.done = n.judged; n.releasedAt = -1; n.lastTap = -1; n.life = 1; n.lastT = undefined;
     }
     for (const m of app.chart.mines) { m.judged = m.time < fromTime - 0.001; m.hit = false; }
+    if (skipped > 0 && fromTime > Math.min(0, audio.minTime()) + 0.05) j.unranked = "started mid-song";
   }
   updateBestTag();
   ui.comboBox.innerHTML = "";
@@ -9965,7 +10069,7 @@ function resetJudgements(fromTime) {
 
 function onSeeked() {
   if (!app.chart) return;
-  const t = audio.playing ? audio.now() : audio.pausedAt;
+  const t = (audio.playing ? audio.now() : audio.pausedAt) - totalOffset();
   // reposition autoplay pointer
   const hn = app.chart.hitNotes;
   let lo = 0, hi = hn.length;
@@ -10002,7 +10106,7 @@ function practiceSync() {
   // best combo is per-section, session-only: changing the measures (or the
   // song) loads that section's best (a reload keeps it too); reps of the
   // same section keep chasing it
-  const sec = practice.from + "-" + practice.to + "@" + (app.chart.meta && app.chart.meta.title || "");
+  const sec = practice.from + "-" + practice.to + "@" + ((app.song && app.song.title) || "");
   if (sec !== practice._sec) { practice._sec = sec; practice.best = pracBestLoad(sec); }
   if ($("modPracFrom")) { $("modPracFrom").value = practice.from; $("modPracTo").value = practice.to; }
   practiceHud();
@@ -10018,7 +10122,7 @@ function practiceSeek() {  // go to the section start, run-up included (game-clo
   // practice streak: the combo survives the rep boundary (tally and life do
   // not - each rep is a fresh attempt, the running combo is the fun part)
   const streak = { combo: app.judge.combo, maxCombo: app.judge.maxCombo, comboRow: app.judge.comboRow };
-  audio.seek(Math.max(practice.startT - LEAD_IN + mods.offset, audio.minTime()));
+  audio.seek(Math.max(practice.startT - LEAD_IN + totalOffset(), audio.minTime()));
   Object.assign(app.judge, streak);
   if (app.judge.combo >= 4)
     ui.comboBox.innerHTML = `<div class="comboNum">${app.judge.combo}</div><div class="comboLbl">COMBO</div>`;
@@ -11275,6 +11379,37 @@ function bestFor(key) {
   const legacy = key === chartKey() ? chartLegacyKey() : null;
   return legacy && all[legacy] ? all[legacy] : null;
 }
+function bestForChart(entry, c, scores) {
+  if (!entry || !c || !scores) return null;
+  const sim = entry.sim;
+  if (!sim) return null;
+  const isKb = entry.mode === "keyboard";
+  const rId = isKb ? (typeof rulesKbId === "function" ? rulesKbId() : "etterna")
+    : (typeof mods === "object" && mods.rules && mods.rules !== "itg" ? mods.rules : (typeof RULESET_DEFAULT === "string" ? RULESET_DEFAULT : "sm5"));
+  const jLvl = isKb && typeof kbJ4 === "function" && kbJ4() ? 4 : (typeof mods === "object" && mods.judgeLevel ? mods.judgeLevel : 4);
+  const rate = typeof mods === "object" && mods.rate ? mods.rate : 1;
+  const diffs = [];
+  if (c.difficultyRaw && normDifficulty(c.difficultyRaw) === c.difficulty) diffs.push(c.difficultyRaw);
+  if (c.difficulty) diffs.push(c.difficulty);
+  const jSuf = jLvl === 4 ? "" : "|j" + jLvl;
+  const rateSuf = Math.abs(rate - 1) < 1e-6 ? "" : "|r" + rate;
+  const rSuf = rId === "itg" ? "" : "|" + rId;
+  for (const d of diffs) {
+    const exact = scores[`${sim}|${d}|${c.meter}${rSuf}${jSuf}${rateSuf}`];
+    if (exact) return exact;
+  }
+  const sufOrder = [rSuf, "|sm5", "|etterna", "|ddr", ""];
+  let best = null;
+  for (const d of diffs) {
+    for (const suf of sufOrder) {
+      const cand = scores[`${sim}|${d}|${c.meter}${suf}`];
+      if (!cand) continue;
+      if (!cand.failed) return cand;
+      if (!best) best = cand;
+    }
+  }
+  return best;
+}
 function saveScore(key, rec) {
   const all = loadScores();
   const old = bestFor(key);
@@ -11348,7 +11483,17 @@ function renderBoard(key, bc) {
     try { localStorage.setItem("stepgen.initials", entry.ini); } catch (e) {}
     saveBoard(key, board);
   });
-  inp.addEventListener("keydown", e => { if (e.code === "Enter" || e.code === "NumpadEnter") inp.blur(); });
+  inp.addEventListener("keydown", e => {
+    if (e.code === "Enter" || e.code === "NumpadEnter") inp.blur();
+    else if (e.code === "Escape") {
+      e.preventDefault(); e.stopPropagation();
+      inp.blur();
+      if ($("rClose") && !$("rClose").hidden) {
+        $("results").classList.remove("on");
+        if (typeof pauseGlassDisarm === "function") pauseGlassDisarm();
+      }
+    }
+  });
 }
 function updateBestTag() {
   let el = $("hBest");
@@ -11440,7 +11585,7 @@ function maybeShowResults(t) {
   if (!app.judge.played) return;                 // nothing actually played (e.g. seeked to the end)
   if (t < app.chart.lastTime + 1.2 && !(audio.playing === false && t >= audio.duration() - 0.02)) return;
   // all holds must be resolved before tallying
-  if (app.chart.holds.some(h => h.judged && h.heldOk && !h.done && t <= h.endTime)) return;
+  if (app.chart.holds.some(h => h.judged && h.heldOk && !h.done)) return;
   showResults();
   contArm();   // an autoplay run that reached the song's end: visualizer mode counts down to the next song (23)
 }
@@ -11453,6 +11598,8 @@ function onShowResults(fn) {
 }
 function showResults() {
   for (let i = _showResultsBefore.length - 1; i >= 0; i--) _showResultsBefore[i]();
+  if (typeof pauseGlassDisarm === "function") pauseGlassDisarm();
+  if (typeof clearAllInputs === "function") clearAllInputs();
   app.resultsShown = true;
   const R = rulesCurrent(), t = app.judge.tally;
   const head = scoreHeadline(), pct = head.pct;
@@ -11488,7 +11635,7 @@ function showResults() {
   $("rGrade").textContent = grade; $("rGrade").style.color = color;
   $("rGrade").classList.toggle("record", !!(better && old));
   const ses = app.session;
-  if (!auto) {
+  if (!auto && !practice.on && !unr) {
     ses.played++;
     if (app.failed) ses.streak = 0; else { ses.cleared++; ses.streak++; ses.bestStreak = Math.max(ses.bestStreak, ses.streak); }
   }
@@ -12475,7 +12622,7 @@ const drawClock = (() => {
   // refresh), so steps follow the vsync train instead of callback jitter.
   return function (frameAt) {
     const raw = audio.now();
-    if (!audio.playing) { s = null; return raw; }
+    if (!audio.playing || (audio.ctx && audio.ctx.state !== "running")) { s = null; return raw; }
     const now = performance.now(), perf = frameAt === undefined ? now : frameAt, rate = audio.rate || 1;
     const target = raw + (perf - now) / 1000 * rate;   // the raw clock projected to the present time
     const key = audio.t0Ctx + "|" + audio.t0Song + "|" + rate;
@@ -12727,8 +12874,8 @@ function render(ts) {
     return;
   }
 
-  const tJudge = clampedNow() - mods.offset;   // raw: judgments, input, life
-  const t = drawClock(ts + pace.refresh) - mods.offset;   // smoothed, at the frame's present time: every scroll-driven draw
+  const tJudge = clampedNow() - totalOffset();   // raw: judgments, input, life
+  const t = drawClock(ts + pace.refresh) - totalOffset();   // smoothed, at the frame's present time: every scroll-driven draw
   const phoneP = document.body.classList.contains("phonePortrait");
   const phoneL = document.body.classList.contains("phoneLandscape");
   // phone portrait: four large lanes across ~92% of width, leaving crisp outer scenery rims.
@@ -12947,7 +13094,6 @@ function render(ts) {
     }
   }
   if (swipeLoopTick(tJudge)) return;   // the swipe slicer's loop (83): back to the selection's start
-  maybeShowResults(tJudge);
 
   // --- the world behind the notefield (video / still backdrop) + reactive visualizer ---
   worldFrame(t, tim);
@@ -13014,8 +13160,9 @@ function render(ts) {
     }
   }
 
-  // --- advance autoplay / miss detection ---
-  advanceHits(tJudge);
+  // --- advance autoplay / miss detection (before maybeShowResults so final holds resolve cleanly) ---
+  if (audio.playing) advanceHits(tJudge);
+  maybeShowResults(tJudge);
 
   // --- beat & measure lines (column layout only; radial has no field axis) ---
   const visTop = uiHiddenState ? -SY : 0, visBot = Math.max(H, FH - SY);
@@ -13079,9 +13226,13 @@ function render(ts) {
         updateSideBoard();
       }
     }
-  } else if (ui.sideLife.classList.contains("on")) {
-    ui.sideLife.classList.remove("on");
-    ui.sideBoard.classList.remove("on");
+  } else {
+    if (ui.sideLife.classList.contains("on")) {
+      ui.sideLife.classList.remove("on");
+      ui.sideBoard.classList.remove("on");
+    }
+    const eg = $("egGauge"); if (eg && !eg.hidden) eg.hidden = true;
+    document.body.classList.remove("hudCompact", "hudDockTop", "hudNoL", "hudNoR");
   }
 
   // --- receptors (dim gray, pulse bright on each beat; palette-tinted) ---
@@ -13348,7 +13499,11 @@ function render(ts) {
 function clampedNow() {
   let t = audio.now();
   const dur = audio.duration();
-  if (audio.playing && t >= dur) { audio.pause(); audio.pausedAt = dur; setPlayBtn(); t = dur; }
+  if (audio.playing && t >= dur) {
+    audio.pause(); audio.pausedAt = dur;
+    if (typeof pauseGlassDisarm === "function") pauseGlassDisarm();
+    setPlayBtn(); t = dur;
+  }
   return t;
 }
 
@@ -13386,9 +13541,23 @@ function advanceHits(t) {
   tickSchedule(t);
   if (!app.playMode) {
     while (app.hitPtr < hn.length && hn[app.hitPtr].time <= t) {
-      app.flash[hn[app.hitPtr].col] = t + 0.18;
-      if (audio.playing && !app.editMode) { app.judge.auto = true; registerTap(rulesJudgment(rulesCurrent(), "W1"), 0, hn[app.hitPtr]); } // demo-mode display; marks the run autoplay (never saved)
+      const n = hn[app.hitPtr];
+      app.flash[n.col] = t + 0.18;
+      if (audio.playing && !app.editMode) {
+        n.judged = true;
+        if (n.kind === "hold" || n.kind === "roll") { n.heldOk = true; n.done = false; n.life = 1; n.lastTap = t; n.lastT = t; }
+        else n.done = true;
+        app.judge.auto = true;
+        registerTap(rulesJudgment(rulesCurrent(), "W1"), 0, n);
+      } // demo-mode display; marks the run autoplay (never saved)
       app.hitPtr++;
+    }
+    if (audio.playing && !app.editMode) {
+      for (const h of app.chart.holds) {
+        if (!h.judged || h.done || !h.heldOk) continue;
+        if (t >= h.endTime) { h.done = true; h.life = 1; registerHold(true); }
+        else app.flash[h.col] = t + 0.08;
+      }
     }
   } else {
     const R = rulesCurrent(), MISS = rulesMaxWindow(R), rate = etternaTiming() ? (audio.rate || 1) : 1;
@@ -13494,7 +13663,7 @@ function judgeMines(t) {
   }
 }
 
-function setPlayBtn() { ui.playBtn.textContent = audio.playing ? "Pause" : "Play"; ui.playBtn.dataset.state = audio.playing ? "pause" : "play"; if (typeof cheatSync === "function") cheatSync(); if (typeof pauseGlassSync === "function") pauseGlassSync(); }
+function setPlayBtn() { const on = !!(audio.playing || audio.gatePending); ui.playBtn.textContent = on ? "Pause" : "Play"; ui.playBtn.dataset.state = on ? "pause" : "play"; if (typeof cheatSync === "function") cheatSync(); if (typeof pauseGlassSync === "function") pauseGlassSync(); }
 
 function updateScoreBox() {
   if (!(app.playMode || app.demoMode)) {   // demo presents like play: the stats panel shows and tallies the autoplay's judgments
@@ -13894,6 +14063,19 @@ function isImportableMedia(n) {
   return isSimfileName(n) || isAudioName(n) || isVideoName(n) || isLyricsName(n) || isSongIniName(n);
 }
 
+const _MEDIA_MIME = {
+  ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/opus",
+  mp3: "audio/mpeg", wav: "audio/wav", flac: "audio/flac",
+  m4a: "audio/mp4", aac: "audio/aac", webm: "video/webm",
+  mp4: "video/mp4", m4v: "video/mp4", ogv: "video/ogg",
+  sm: "text/plain", ssc: "text/plain", chart: "text/plain",
+  ini: "text/plain", lrc: "text/plain",
+};
+function _mimeForName(n) {
+  const m = /\.([a-z0-9]+)$/i.exec(n || "");
+  return (m && _MEDIA_MIME[m[1].toLowerCase()]) || "application/octet-stream";
+}
+
 async function _inflateRawCapped(u8, maxBytes) {
   if (typeof DecompressionStream !== "function") throw new Error("Browser does not support ZIP decompression");
   const ds = new DecompressionStream("deflate-raw");
@@ -13936,6 +14118,7 @@ async function unzipSongFiles(zipFile) {
   const out = [];
   let pos = cdOffset;
   let totalOutBytes = 0;
+  let skippedMidi = 0;
   const MAX_TOTAL_BYTES = 512 * 1024 * 1024;
   const MAX_ENTRY_BYTES = 200 * 1024 * 1024;
 
@@ -13953,7 +14136,9 @@ async function unzipSongFiles(zipFile) {
     if (!rawName || rawName.endsWith("/") || /(^|\/)(__MACOSX|\._)/i.test(rawName)) continue;
     const cleanRel = rawName.replace(/^\/+/, "");
     const base = cleanRel.split("/").pop();
-    if (!base || base[0] === "." || !isImportableMedia(base)) continue;
+    if (!base || base[0] === ".") continue;
+    if (/\.mid$/i.test(base)) { skippedMidi++; continue; }
+    if (!isImportableMedia(base)) continue;
     if (uncompSize > MAX_ENTRY_BYTES || totalOutBytes + uncompSize > MAX_TOTAL_BYTES) continue;
     if (localOff + 30 > len || dv.getUint32(localOff, true) !== 0x04034b50) continue;
     const lNameLen = dv.getUint16(localOff + 26, true);
@@ -13966,15 +14151,16 @@ async function unzipSongFiles(zipFile) {
     if (method === 0) {
       bytes = compSlice.slice();
     } else if (method === 8) {
-      bytes = await _inflateRawCapped(compSlice, MAX_ENTRY_BYTES);
+      try { bytes = await _inflateRawCapped(compSlice, MAX_ENTRY_BYTES); } catch (e) { continue; }
     } else {
       continue;
     }
     totalOutBytes += bytes.byteLength;
-    const f = new File([bytes], base, { type: "application/octet-stream" });
+    const f = new File([bytes], base, { type: _mimeForName(base) });
     f._relPath = zipStem + "/" + cleanRel;
     out.push(f);
   }
+  out._skippedMidi = skippedMidi;
   return out;
 }
 
@@ -14002,9 +14188,14 @@ async function _buildLocalEntryFromGroup(dirKey, groupFiles, packName) {
   const auds = groupFiles.filter(f => isAudioName(f.name));
   const nonPreview = auds.filter(f => !/^preview\./i.test(f.name));
   const audPool = nonPreview.length ? nonPreview : auds;
-  let primaryAudio = audPool[0] || null;
+  const chRank = n => /^song\./i.test(n) ? 3 : /^guitar\./i.test(n) ? 2 : /^rhythm\./i.test(n) ? 1 : 0;
+  const rankedPool = song.format === "chart"
+    ? audPool.slice().sort((a, b) => chRank(b.name) - chRank(a.name))
+    : audPool;
+  let primaryAudio = rankedPool[0] || null;
   if (song.music && audPool.length) {
-    const m = audPool.find(f => f.name.toLowerCase() === song.music.toLowerCase());
+    const want = song.music.split(/[\\/]/).pop().toLowerCase();
+    const m = audPool.find(f => f.name.toLowerCase() === song.music.toLowerCase() || f.name.toLowerCase() === want);
     if (m) primaryAudio = m;
   }
   const folder = dirKey ? dirKey.split("/").pop() : (song.title || sims[0].name.replace(/\.[^.]+$/, ""));
@@ -14034,6 +14225,8 @@ async function _buildLocalEntryFromGroup(dirKey, groupFiles, packName) {
 }
 
 async function routeFiles(files, opts) {
+  const rSeq = (opts && opts._seq) ? opts._seq : (routeFiles._seq = (routeFiles._seq || 0) + 1);
+  const isStale = () => rSeq !== routeFiles._seq;
   const libVideoUrl = files._videoUrl; // set by loadLibrarySong (null = song has none)
   const skipLibraryAdd = !!(opts && opts.skipLibraryAdd);
   files = [...files];
@@ -14045,9 +14238,12 @@ async function routeFiles(files, opts) {
     ui.hAudio.classList.remove("haFile");
     ui.hAudio.textContent = "unpacking .zip…";
     ui.hAudio.style.color = "var(--dim)";
+    let skippedMidi = 0;
     for (const z of zips) {
       try {
         const extracted = await unzipSongFiles(z);
+        if (isStale()) return;
+        if (extracted._skippedMidi) skippedMidi += extracted._skippedMidi;
         rest.push(...extracted);
       } catch (e) {
         alert("Could not unpack " + z.name + ": " + e.message);
@@ -14055,7 +14251,9 @@ async function routeFiles(files, opts) {
     }
     files = rest;
     if (!files.length) {
-      ui.hAudio.textContent = "no chart files found in .zip";
+      ui.hAudio.textContent = skippedMidi > 0
+        ? "MIDI notes.mid not supported (.chart/.sm/.ssc needed)"
+        : "no chart files found in .zip";
       ui.hAudio.style.color = "var(--warn)";
       return;
     }
@@ -14073,6 +14271,37 @@ async function routeFiles(files, opts) {
       arr.push(f);
     }
     const simDirs = [...byDir.entries()].filter(([, arr]) => arr.some(f => isSimfileName(f.name)));
+    // Split flat multi-song mobile selections (picking 2+ songs inside Downloads where dir === "")
+    const flatIdx = simDirs.findIndex(([d]) => d === "");
+    if (flatIdx >= 0) {
+      const flatArr = simDirs[flatIdx][1];
+      const flatSims = flatArr.filter(f => isSimfileName(f.name));
+      const stemMap = new Map();
+      for (const sf of flatSims) {
+        const stem = sf.name.replace(/\.[^.]+$/, "").toLowerCase();
+        if (!stemMap.has(stem)) stemMap.set(stem, []);
+        stemMap.get(stem).push(sf);
+      }
+      if (stemMap.size > 1) {
+        simDirs.splice(flatIdx, 1);
+        const nonSims = flatArr.filter(f => !isSimfileName(f.name));
+        for (const [stem, sList] of stemMap) {
+          let musicTarget = "";
+          try {
+            const txt = await sList[0].text();
+            const mm = txt.match(/#MUSIC:([^;\r\n]+);/i);
+            if (mm) musicTarget = mm[1].trim().split(/[\\/]/).pop().toLowerCase();
+          } catch (e) {}
+          const grp = [...sList, ...nonSims.filter(f => {
+            const nl = f.name.toLowerCase();
+            const fStem = nl.replace(/\.[^.]+$/, "");
+            return fStem === stem || (musicTarget && nl === musicTarget);
+          })];
+          simDirs.push(["flat/" + stem, grp]);
+        }
+      }
+    }
+    if (isStale()) return;
     if (simDirs.length) {
       // Name the local pack cleanly from the root folder / zip name when available
       let rootName = "";
@@ -14086,6 +14315,7 @@ async function routeFiles(files, opts) {
       const entries = [];
       for (const [dirKey, arr] of simDirs) {
         const ent = await _buildLocalEntryFromGroup(dirKey, arr, packName);
+        if (isStale()) return;
         if (ent) entries.push(ent);
       }
       if (entries.length) {
@@ -14093,9 +14323,9 @@ async function routeFiles(files, opts) {
         registerLocalLibraryPack(packName, entries, { persisted: willPersist });
         const persistP = willPersist ? persistLocalPackToDb(packName, entries) : null;
         const first = entries[0];
-        await routeFiles(first._localFiles, { skipLibraryAdd: true, skipPersist: true, libEntry: first });
+        await routeFiles(first._localFiles, { skipLibraryAdd: true, skipPersist: true, libEntry: first, _seq: rSeq });
         if (persistP) await persistP;
-        if (entries.length > 1 && typeof songPicker === "object" && songPicker) {
+        if (!isStale() && entries.length > 1 && typeof songPicker === "object" && songPicker) {
           songPicker.open({ pack: packName });
         }
         return;
@@ -14119,9 +14349,11 @@ async function routeFiles(files, opts) {
   if (inis.length && typeof parseSongIni === "function") {
     try { iniMeta = parseSongIni(await inis[0].text()); } catch (e) {}
   }
+  if (isStale()) return;
   if (sims.length) {
     try {
       await loadSimfile(sims[0], iniMeta);
+      if (isStale()) return;
       if (opts && typeof opts.chartIdx === "number" && opts.chartIdx >= 0 && app.song && app.song.charts[opts.chartIdx]) {
         ui.chartSel.value = opts.chartIdx;
         selectChart(opts.chartIdx);
@@ -14140,20 +14372,26 @@ async function routeFiles(files, opts) {
       if (m) pickLrc = m;
     }
     try { setLyricsText(await pickLrc.text(), pickLrc.name); } catch (e) {}
+    if (isStale()) return;
   }
   if (auds.length) {
     const nonPreview = auds.filter(f => !/^preview\./i.test(f.name));
     const pool = nonPreview.length ? nonPreview : auds;
     const isChart = !!(app.song && app.song.format === "chart");
     const stems = isChart ? pool.filter(f => CH_STEM_RE.test(f.name)) : [];
-    let pick = pool[0];
+    const chRank = n => /^song\./i.test(n) ? 3 : /^guitar\./i.test(n) ? 2 : /^rhythm\./i.test(n) ? 1 : 0;
+    let pick = (isChart && stems.length)
+      ? stems.slice().sort((a, b) => chRank(b.name) - chRank(a.name))[0]
+      : pool[0];
     if (!isChart && app.song && app.song.music) {
-      const m = pool.find(f => f.name.toLowerCase() === app.song.music.toLowerCase());
+      const want = app.song.music.split(/[\\/]/).pop().toLowerCase();
+      const m = pool.find(f => f.name.toLowerCase() === app.song.music.toLowerCase() || f.name.toLowerCase() === want);
       if (m) pick = m;
     } else if (isChart && stems.length === 1) {
       pick = stems[0];
     } else if (isChart && app.song && app.song.music) {
-      const m = pool.find(f => f.name.toLowerCase() === app.song.music.toLowerCase());
+      const want = app.song.music.split(/[\\/]/).pop().toLowerCase();
+      const m = pool.find(f => f.name.toLowerCase() === app.song.music.toLowerCase() || f.name.toLowerCase() === want);
       if (m) pick = m;
     }
     const useMultiStem = isChart && stems.length > 1 && typeof audio.loadStems === "function";
@@ -14163,7 +14401,7 @@ async function routeFiles(files, opts) {
       ui.hAudio.textContent = useMultiStem ? `mixing ${stems.length} audio stems…` : "decoding audio…";
       const lp = useMultiStem ? audio.loadStems(stems) : audio.load(pick);   // sets audio.pending synchronously
       refreshEnabled();              // Play disabled for the decode window
-      if (!await lp) return; // superseded: a newer song owns the UI now
+      if (!await lp || isStale()) return; // superseded: a newer song owns the UI now
       ui.hAudio.textContent = useMultiStem ? `${stems.length} audio stems` : pick.name;
       ui.hAudio.style.color = "var(--dim)";
       ui.hAudio.classList.add("haFile");
@@ -14173,7 +14411,15 @@ async function routeFiles(files, opts) {
       ui.hAudio.textContent = "audio decode failed";
       ui.hAudio.style.color = "var(--bad)";
     }
+  } else if (sims.length) {
+    audio.pause();
+    if (typeof audio.clear === "function") audio.clear();
+    setPlayBtn();
+    ui.hAudio.classList.remove("haFile");
+    ui.hAudio.textContent = "no audio (silent clock)";
+    ui.hAudio.style.color = "var(--warn)";
   }
+  if (isStale()) return;
   if (sims.length) {
     const web = vids.find(f => /\.(mp4|m4v|webm|ogv)$/i.test(f.name)) || vids[0];
     if (libVideoUrl !== undefined) bgSetSongVideo(libVideoUrl, false);
@@ -14181,17 +14427,35 @@ async function routeFiles(files, opts) {
   }
   refreshEnabled();
   if (opts && opts.autoPlay && app.chart && !audio.pending) {
-    if (typeof closeSetup === "function") closeSetup();
-    audio.play();
+    if (typeof setupClose === "function") setupClose();
+    if (typeof playWhenReady === "function") playWhenReady();
+    else audio.play();
     setPlayBtn();
   }
 }
 
+function clearAllInputs(ts) {
+  if (typeof touchClearAll === "function") touchClearAll(ts);
+  if (typeof app === "object" && app && app.keysDown) {
+    for (let c = 0; c < app.keysDown.length; c++) app.keysDown[c] = false;
+  }
+  if (typeof pad === "object" && pad && pad.down) {
+    for (const k of Object.keys(pad.down)) delete pad.down[k];
+  }
+}
+window.clearAllInputs = clearAllInputs;
+
 function loadSimfileText(text, fileName, iniMeta) {
   const song = parseSimfile(text, iniMeta);
   if (!song.charts.length) throw new Error("no playable charts found");
+  clearAllInputs();
   audio.pause(); setPlayBtn();
   audio.pausedAt = -Infinity;       // new song: selectChart clamps this up to minTime()
+  if (typeof practice === "object" && practice) {
+    practice.on = false; practice.loops = 0;
+    const mp = $("modPrac"); if (mp) mp.checked = false;
+    if (typeof practiceHud === "function") practiceHud();
+  }
   app.song = song;
   app.songText = text;              // the editor rebuilds the file from this
   app.songIsSm = /\.sm$/i.test(fileName || "");
@@ -14330,7 +14594,7 @@ function uiSfxTheme() {
 }
 async function uiSfx(kind) {
   const th = uiSfxTheme(), vol = mods.uiSfx ?? 0.5;
-  if (!th || !(vol > 0) || mods.sfxMute || location.protocol === "file:") return;
+  if (!th || !(vol > 0) || mods.sfxMute || location.protocol === "file:" || window.SG_STATIC) return;
   const file = UI_SFX[th][kind]; if (!file) return;
   try {
     audio.ensure(); const ctx = audio.ctx;
@@ -14391,9 +14655,11 @@ ui.seek.addEventListener("input", () => {
 });
 ui.seek.addEventListener("change", () => { seeking = false; });
 ui.rate.addEventListener("input", () => {
+  if (typeof scRunLive === "function" && scRunLive() && typeof scUnrank === "function") scUnrank("rate");
   mods.rate = +ui.rate.value; modsSave();
   audio.setRate(mods.rate);
   ui.rateOut.textContent = mods.rate.toFixed(2) + "x";
+  if (typeof updateBestTag === "function") updateBestTag();
 });
 // X multiplier for the slider value: X = value/100; M = value / peak BPM; C has none.
 function speedMultiplier(sv, chart) {
@@ -14459,12 +14725,13 @@ $("vol").addEventListener("input", () => { audio.setVolume($("vol").value / 100)
 volSyncUi();
 ui.playMode.addEventListener("change", () => {
   try { localStorage.setItem("stepgen.playMode", ui.playMode.value); } catch (e) {}   // R-0066: a refresh must not silently drop autoplay (mobile has no keys to play with)
+  clearAllInputs();
   const mpm = $("modPlayMode"); if (mpm && mpm.value !== ui.playMode.value) mpm.value = ui.playMode.value;
   app.playMode = ui.playMode.value === "play" || ui.playMode.value === "arcade";   // arcade (33) plays on the play-mode keys
   app.demoMode = ui.playMode.value === "auto";   // autoplay presents exactly like play (field centre, life bar, side panels)
   $("contCtl").hidden = !app.demoMode;   // the continue mode lives beside autoplay (its visualizer mode, 23 contArm)
   const edit = ui.playMode.value === "edit";
-  if (edit !== app.editMode) { app.editMode = edit; edit ? edEnter() : edLeave(); if (typeof cheatSync === "function") cheatSync(); }   // 70: no cheats star / entry in the editor
+  if (edit !== app.editMode) { app.editMode = edit; document.body.classList.toggle("editMode", edit); edit ? edEnter() : edLeave(); if (typeof cheatSync === "function") cheatSync(); }   // 70: no cheats star / entry in the editor
   audio.pausedAt = Math.max(audio.pausedAt, audio.minTime()); // lead-in differs per mode
   onSeeked();
   updateScoreBox();
@@ -14544,9 +14811,20 @@ function pokeUiEv(e) {
 }
 for (const ev of ["mousemove", "pointerdown", "touchstart", "wheel"])
   window.addEventListener(ev, pokeUiEv, { passive: true });
+window.addEventListener("keydown", e => {
+  const tg = e.target;
+  if (tg && (tg.tagName === "TEXTAREA" || tg.tagName === "INPUT" || tg.tagName === "SELECT" || tg.isContentEditable)) pokeUi();
+}, { passive: true, capture: true });
 
 function updateUiAutoHide() { // called every frame from render()
-  if (!audio.playing) setUiHidden(false);
+  const holdOpen = document.body.classList.contains("drawerOpen")
+    || document.body.classList.contains("libOpen")
+    || document.body.classList.contains("pickerOpen")
+    || (typeof milkBr !== "undefined" && milkBr.open)
+    || ($("quickDock") && $("quickDock").classList.contains("is-open"))
+    || ($("cheatPanel") && !$("cheatPanel").hidden)
+    || ($("nxPanel") && !$("nxPanel").hidden);
+  if (!audio.playing || holdOpen) setUiHidden(false);
   else if (!uiHiddenState && !uiTouchMq.matches && performance.now() - lastUiActivity > 1500) setUiHidden(true);
 }
 
@@ -14882,6 +15160,7 @@ function libTabSync() {
 function libSet(on) {
   document.body.classList.toggle("libOpen", !!on);
   libTabSync();
+  if (typeof pauseGlassSync === "function") pauseGlassSync();
 }
 function libToggle() {
   if (typeof songPicker === "object" && songPicker && !libShown()) { songPicker.toggle(); return; }
@@ -14937,11 +15216,29 @@ $("kpReset").addEventListener("click", () => {
 });
 updateKeyHint();
 
+function overlayBlockingPlay() {
+  return document.body.classList.contains("drawerOpen")
+    || document.body.classList.contains("pickerOpen")
+    || !!($("results") && $("results").classList.contains("on"))
+    || !!($("pauseGlass") && !$("pauseGlass").hidden)
+    || !!($("milkBrowser") && !$("milkBrowser").hidden)
+    || !!($("cheatPanel") && !$("cheatPanel").hidden)
+    || !!($("nxPanel") && !$("nxPanel").hidden)
+    || !!($("keysPanel") && !$("keysPanel").hidden)
+    || !!($("photoWarn") && !$("photoWarn").hidden);
+}
+window.overlayBlockingPlay = overlayBlockingPlay;
+
 window.addEventListener("keydown", e => {
+  if ($("photoWarn") && !$("photoWarn").hidden) return;
   if (typeof songPicker === "object" && songPicker && songPicker.isOpen()) {
     if (songPicker.handleKey(e)) return;
   }
   if (app.editMode && typeof edCaptureKey === "function" && edCaptureKey(e)) return;
+  const tag = e.target && e.target.tagName;
+  const typing = tag === "TEXTAREA" || (e.target && e.target.isContentEditable) ||
+    (tag === "INPUT" && !["range", "checkbox", "button", "file", "radio"].includes(e.target.type));
+  if (typing) return; // let text/search/number fields receive keystrokes (including before key capture)
   if (!$("keysPanel").hidden && (bindCapture >= 0 || bindPending)) { // capture a new binding / answer a conflict
     if (bindPending) {
       if (e.code === "Escape") { e.preventDefault(); bindResolve(false); }
@@ -14951,18 +15248,18 @@ window.addEventListener("keydown", e => {
     bindOffer(e.code);
     return;
   }
-  const tag = e.target.tagName;
-  const typing = tag === "TEXTAREA" ||
-    (tag === "INPUT" && !["range", "checkbox", "button", "file"].includes(e.target.type));
-  if (typing) return; // let text/search/number fields receive keystrokes
-  if (tag === "SELECT" || tag === "INPUT") e.target.blur();
+  const ovBlock = overlayBlockingPlay();
+  if ((tag === "SELECT" || tag === "INPUT") && !ovBlock) e.target.blur();
   if (e.code === "Escape" || e.key === "Escape") { // top-down overlay/drawer/picker unwind before poking chrome
     if (app.editMode && typeof edCloseKeys === "function" && edCloseKeys()) { e.preventDefault(); return; }
+    if ($("nxPanel") && !$("nxPanel").hidden && typeof nxClose === "function") { nxClose(); e.preventDefault(); return; }
     if ($("milkBrowser") && !$("milkBrowser").hidden && typeof milkBrToggle === "function") { milkBrToggle(false); e.preventDefault(); return; }
     if ($("cheatPanel") && !$("cheatPanel").hidden && typeof cheatsPanel === "function") { cheatsPanel(false); e.preventDefault(); return; }
     if ($("swSlicer") && !$("swSlicer").hidden && typeof swCloseSlicer === "function") { swCloseSlicer(); e.preventDefault(); return; }
     if ($("results") && $("results").classList.contains("on") && $("rClose") && !$("rClose").hidden) {
-      $("results").classList.remove("on"); e.preventDefault(); return;
+      $("results").classList.remove("on");
+      if (typeof pauseGlassDisarm === "function") pauseGlassDisarm();
+      e.preventDefault(); return;
     }
     if (document.body.classList.contains("drawerOpen") && typeof setupClose === "function") {
       setupClose(); e.preventDefault(); return;
@@ -14970,7 +15267,13 @@ window.addEventListener("keydown", e => {
     if ($("regenPanel") && !$("regenPanel").hidden) { $("regenPanel").hidden = true; e.preventDefault(); return; }
     if ($("genPanel") && $("genPanel").open) { $("genPanel").open = false; e.preventDefault(); return; }
     if (document.body.classList.contains("libOpen") && libIsDrawer()) {
-      document.body.classList.remove("libOpen"); e.preventDefault(); return;
+      libSet(false); e.preventDefault(); return;
+    }
+    if ($("pauseGlass") && !$("pauseGlass").hidden && typeof pauseGlassDisarm === "function") {
+      pauseGlassDisarm(); e.preventDefault(); return;
+    }
+    if (document.body.classList.contains("ghostMode")) {
+      ghostToggle(false); e.preventDefault(); return;
     }
     pokeUi();
     return;
@@ -14982,7 +15285,7 @@ window.addEventListener("keydown", e => {
   if (e.key === "/" && !audio.playing && !app.editMode && !e.ctrlKey && !e.altKey && !e.metaKey
       && colForCode(e.code) === undefined && document.body.classList.contains("hasLibrary")) {
     e.preventDefault();   // song search, like most search boxes; never mid-song or in the editor
-    if (libIsDrawer()) document.body.classList.add("libOpen");
+    if (libIsDrawer()) libSet(true);
     else if (!libShown()) libSet(true);   // wide + hidden: the search box must be on screen
     $("libFilter").focus(); $("libFilter").select();
     return;
@@ -14993,7 +15296,7 @@ window.addEventListener("keydown", e => {
   }
   if (e.code === "Space") { // transport always wins, even if Space is bound
     e.preventDefault();
-    ui.playBtn.click();
+    if (!e.repeat) ui.playBtn.click();
     return;
   }
   if (app.editMode && app.chart && edKeyDown(e)) { e.preventDefault(); return; }   // step editor keys
@@ -15003,10 +15306,11 @@ window.addEventListener("keydown", e => {
       && app.chart && bindCapture === -1
       && !e.target.closest("input, select, textarea")) {
     e.preventDefault();
-    restartChart();
+    if (!e.repeat) restartChart();
     return;
   }
   if (app.playMode && col !== undefined && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (ovBlock || !audio.playing) return;
     e.preventDefault(); // gameplay key: never seeks, never scrolls
     if (!app.keysDown[col]) { app.keysDown[col] = true; hitColumn(col, e.timeStamp);
       if (uiTouchMq.matches && audio.playing) setUiHidden(true); }   // a keyboard on a phone / tablet: like a pad (24)
@@ -15044,9 +15348,13 @@ window.addEventListener("keyup", e => {
 });
 
 /* ---- results screen buttons ---- */
-$("rClose").addEventListener("click", () => $("results").classList.remove("on"));
+$("rClose").addEventListener("click", () => {
+  $("results").classList.remove("on");
+  if (typeof pauseGlassDisarm === "function") pauseGlassDisarm();
+});
 function restartChart() {
-  if (!app.chart || !audio.buf) return;
+  if (!app.chart || audio.pending) return;
+  clearAllInputs();
   $("results").classList.remove("on");
   // a new stage per attempt - but throttled: R-spam otherwise queues a stage
   // decode per press (26 presses = 26 superseded 4K decodes = sustained
@@ -15054,8 +15362,8 @@ function restartChart() {
   if (skinIsRandom() && performance.now() - (skin.lastRoll || 0) > 800) {
     skin.pick = null; skinApply(); skin.lastRoll = performance.now();
   }
-  audio.seek(audio.minTime());
-  if (practice.on) { practice.loops = 0; practiceSeek(); }   // practice: R restarts the section, not the song
+  if (practice.on && app.playMode) { practice.loops = 0; practiceSeek(); }   // practice: R restarts the section, not the song
+  else audio.seek(audio.minTime());
   if (!audio.playing) playWhenReady();
 }
 $("rRetry").addEventListener("click", restartChart);
@@ -15384,9 +15692,17 @@ for (const R of Object.values(RULESETS)) {
   const o = document.createElement("option"); o.value = R.id; o.textContent = R.label; o.title = R.source;
   $("modRules").appendChild(o);
 }
+function _resyncChartAtGameTime() {
+  const t = (audio.playing ? audio.now() : audio.pausedAt) - totalOffset();
+  const hn = app.chart.hitNotes;
+  let lo = 0, hi = hn.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (hn[mid].time < t) lo = mid + 1; else hi = mid; }
+  app.hitPtr = lo;
+  resetJudgements(t);
+}
 function rulesSet(id) {   // switching rules restarts the tally (windows and points differ); boards are per rule set
   mods.rules = (RULESETS[id] && id !== "itg") ? id : RULESET_DEFAULT; modsSave();
-  if (app.chart) { resetJudgements(audio.playing ? audio.now() : audio.pausedAt); side.key = null; updateBestTag(); }
+  if (app.chart) { _resyncChartAtGameTime(); side.key = null; updateBestTag(); }
   updateScoreBox();
 }
 $("modRules").addEventListener("change", () => rulesSet($("modRules").value));
@@ -15406,7 +15722,7 @@ $("modRules").addEventListener("change", () => rulesSet($("modRules").value));
 }
 $("modRulesKb").addEventListener("change", () => {
   mods.rulesKb = $("modRulesKb").value; modsSave(); judgeSync();
-  if (app.chart && kbChart()) { resetJudgements(audio.playing ? audio.now() : audio.pausedAt); side.key = null; updateBestTag(); }
+  if (app.chart && kbChart()) { _resyncChartAtGameTime(); side.key = null; updateBestTag(); }
   updateScoreBox();
 });
 // the note look of every chart (37 tfxSpec): the theme's noteskin or flat bars
@@ -15414,10 +15730,13 @@ $("modNotes").addEventListener("change", () => { mods.notes = $("modNotes").valu
 $("modJudge").addEventListener("change", () => {
   mods.judgeLevel = +$("modJudge").value; modsSave();
   judgeSync();      // windows change: restart the tally like a rules switch
-  if (app.chart) { resetJudgements(audio.playing ? audio.now() : audio.pausedAt); side.key = null; updateBestTag(); }
+  if (app.chart) { _resyncChartAtGameTime(); side.key = null; updateBestTag(); }
   updateScoreBox();
 });
-$("modNoFail").addEventListener("change", () => { mods.noFail = $("modNoFail").checked; modsSave(); });
+$("modNoFail").addEventListener("change", () => {
+  if (typeof scRunLive === "function" && scRunLive() && typeof scUnrank === "function") scUnrank("no fail");
+  mods.noFail = $("modNoFail").checked; modsSave();
+});
 function sfxBtnSync() { const b = $("libSfxBtn"); if (b) { b.textContent = mods.sfxMute ? "🔇" : "🔊"; b.classList.toggle("on", !mods.sfxMute); } }
 $("libSfxBtn").addEventListener("click", () => { mods.sfxMute = !mods.sfxMute; modsSave(); sfxBtnSync(); });
 sfxBtnSync();
@@ -15450,6 +15769,7 @@ $("modStylePreset").addEventListener("change", () => {
 });
 stylePresetSync();   // boot: show which preset the loaded mods match (Custom if mixed)
 $("modPrac").addEventListener("change", () => {
+  if (typeof scRunLive === "function" && scRunLive() && typeof scUnrank === "function") scUnrank("practice");
   practice.on = $("modPrac").checked; practice.loops = 0;
   if (practice.on && app.chart && app.playMode) practiceSeek();   // straight to the section
   practiceHud();
@@ -15502,12 +15822,18 @@ if ($("modLyricSize")) $("modLyricSize").addEventListener("change", () => {
 modsSyncUi();
 
 /* ---- offset calibration: metronome clicks, measure tap lag ---- */
-const cal = { on: false, clicks: [], taps: [], timer: null, n: 16, bpm: 120 };
+const cal = { on: false, clicks: [], taps: [], timer: null, n: 16, bpm: 120, bus: null, oscs: [] };
+function calAudioClear() {
+  for (const o of cal.oscs) { try { o.stop(); o.disconnect(); } catch (e) {} }
+  cal.oscs.length = 0;
+  if (cal.bus) { try { cal.bus.disconnect(); } catch (e) {} cal.bus = null; }
+}
 function calClick(ctx, at) {
   const o = ctx.createOscillator(), gn = ctx.createGain();
-  o.frequency.value = 1200; o.connect(gn); gn.connect(audio.gain || ctx.destination);
+  o.frequency.value = 1200; o.connect(gn); gn.connect(cal.bus || audio.gain || ctx.destination);
   gn.gain.setValueAtTime(0.4, at); gn.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
   o.start(at); o.stop(at + 0.06);
+  cal.oscs.push(o);
 }
 function calSyncQs(txt, active) {
   const b = document.getElementById("qsSyncBtn");
@@ -15517,8 +15843,11 @@ function calSyncQs(txt, active) {
 }
 function calStart() {
   if (cal.on) return calStop();
-  const ctx = audio.ensure(); if (ctx.state === "suspended") ctx.resume();
-  if (audio.playing) { audio.pause(); setPlayBtn(); }
+  calAudioClear();
+  const ctx = audio.ensure(); if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  if (audio.playing || audio.gatePending) { audio.pause(); setPlayBtn(); }
+  cal.bus = ctx.createGain();
+  cal.bus.connect(audio.gain || ctx.destination);
   cal.on = true; cal.clicks = []; cal.taps = [];
   const start = ctx.currentTime + 0.6, beat = 60 / cal.bpm;
   for (let i = 0; i < cal.n; i++) { const at = start + i * beat; calClick(ctx, at); cal.clicks.push(at); }
@@ -15537,7 +15866,7 @@ function calTap() {
   return true;
 }
 function calFinish() {
-  cal.on = false; $("calBtn").textContent = "start";
+  cal.on = false; calAudioClear(); $("calBtn").textContent = "start";
   if (cal.taps.length < 6) { $("calStatus").textContent = "not enough taps: try again"; calSyncQs("Tap Sync (retry)", false); return; }
   const s = [...cal.taps].sort((a, b) => a - b);
   const med = s[Math.floor(s.length / 2)];                      // median: robust to a stray early tap
@@ -15550,34 +15879,39 @@ function calFinish() {
   $("calStatus").textContent = `offset set to ${ms} ms (±${Math.round(sd * 1000)} ms over ${lag.length} taps)`;
   calSyncQs(`Synced: ${ms >= 0 ? "+" : ""}${ms} ms`, false);
 }
-function calStop() { if (cal.timer) clearTimeout(cal.timer); cal.on = false; $("calBtn").textContent = "start"; calSyncQs("Tap Sync", false); }
+function calStop() { if (cal.timer) clearTimeout(cal.timer); cal.on = false; calAudioClear(); $("calBtn").textContent = "start"; $("calStatus").textContent = ""; calSyncQs("Tap Sync", false); }
 $("calBtn").addEventListener("click", calStart);
 
 /* ---- gamepad / dance pad: polled each frame, buttons become "GP<n>" codes ---- */
 const pad = { down: {}, seen: false };
+window.addEventListener("gamepaddisconnected", () => { if (typeof clearAllInputs === "function") clearAllInputs(); });
 function pollGamepads() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const next = {}, tsBy = {};
   for (const gp of pads) {
     if (!gp) continue;
     if (!pad.seen) { pad.seen = true; if (!audio.playing) pokeUi(); }   // a pad that turns up mid-song never pops the chrome back
     const ts = gp.timestamp || 0;   // A4: judge presses at the pad's sample time, not the poll
     gp.buttons.forEach((b, i) => {
-      const code = "GP" + i, was = !!pad.down[code], is = b.pressed || b.value > 0.5;
-      if (is === was) return;
-      pad.down[code] = is;
-      if (is) padPress(code, ts); else padRelease(code, ts);
+      const code = "GP" + i;
+      if (b.pressed || b.value > 0.5) { next[code] = true; if (!tsBy[code]) tsBy[code] = ts; }
     });
     // d-pad on axes (some pads report the hat as axis 9 or axes 0/1)
     const ax = [["GPAX0-", gp.axes[0] < -0.6], ["GPAX0+", gp.axes[0] > 0.6], ["GPAX1-", gp.axes[1] < -0.6], ["GPAX1+", gp.axes[1] > 0.6]];
     for (const [code, is] of ax) {
-      const was = !!pad.down[code];
-      if (is === was) continue;
-      pad.down[code] = is;
-      if (is) padPress(code, ts); else padRelease(code, ts);
+      if (is) { next[code] = true; if (!tsBy[code]) tsBy[code] = ts; }
     }
+  }
+  const codes = new Set([...Object.keys(pad.down), ...Object.keys(next)]);
+  for (const code of codes) {
+    const is = !!next[code], was = !!pad.down[code];
+    if (is === was) continue;
+    if (is) { pad.down[code] = true; padPress(code, tsBy[code] || 0); }
+    else { delete pad.down[code]; padRelease(code, 0); }
   }
 }
 function padPress(code, ts) {
+  if ($("photoWarn") && !$("photoWarn").hidden) return;
   if (contCancel()) return;   // a pad button cancels the next-song countdown (23), like any key
   if (!$("keysPanel").hidden) {
     if (bindCapture >= 0) { bindOffer(code); return; }   // same rules as a key: conflicts ask first
@@ -15592,6 +15926,7 @@ function padPress(code, ts) {
   if (typeof setupPad === "function" && setupPad(code)) return;   // setup open: the pad walks it (46-setup.js)
   const col = colForCode(code);
   if (app.playMode && col !== undefined && !app.keysDown[col]) {
+    if (!audio.playing || (typeof overlayBlockingPlay === "function" && overlayBlockingPlay())) return;
     app.keysDown[col] = true; hitColumn(col, ts);
     if (uiTouchMq.matches && audio.playing) setUiHidden(true);   // a pad player on a phone / tablet: the chrome gets out of the way (desktop: the 1.5 s idle hide does it)
   }
@@ -15614,9 +15949,9 @@ function padRelease(code, ts) { if (window.arcPad) window.arcPad(code, false); c
 /* ---- drag & drop (files or a whole song folder) ---- */
 let dragDepth = 0;
 window.addEventListener("dragenter", e => { e.preventDefault(); if (isLibDrag(e)) return; dragDepth++;
-  $("dropHint").textContent = document.body.classList.contains("hasLibrary")
+  $("dropHint").textContent = (document.body.classList.contains("canGenerate") && !window.SG_STATIC)
     ? "drop audio / video = generate a chart · simfile / .chart / folder = play it"
-    : "drop chart (.sm / .ssc / .chart) / audio / song folder";
+    : "drop .zip pack or chart (.sm / .ssc / .chart) / audio / song folder";
   document.body.classList.add("dragging"); });
 window.addEventListener("dragleave", e => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
 window.addEventListener("dragover", e => e.preventDefault());
@@ -15634,11 +15969,11 @@ window.addEventListener("drop", async e => {
   }
   await Promise.all(walkers);
   if (!files.length) for (const f of e.dataTransfer.files) files.push(f);
-  // served player: dropping bare audio/video means "make me a chart" (a
-  // simfile/folder drop still routes to play). Standalone keeps the old path.
+  // served player with generator: dropping bare audio/video means "make me a chart".
+  // Standalone / static / guest / demo route files straight to playback.
   const hasSim = files.some(f => isSimfileName(f.name) || (typeof isZipName === "function" && isZipName(f.name)));
   const media = files.filter(f => isAudioName(f.name) || isVideoName(f.name));
-  if (document.body.classList.contains("hasLibrary") && !document.body.classList.contains("demo") && !hasSim && media.length) {
+  if (document.body.classList.contains("canGenerate") && !window.SG_STATIC && !document.body.classList.contains("demo") && !hasSim && media.length) {
     genOpen();
     if (typeof genCanSubmit === "function" && !genCanSubmit("upload")) return;
     submitGenerate(media[0]);
@@ -16059,7 +16394,11 @@ async function loadLibrarySong(s, el, o) {   // o.quiet: a failed load returns w
     return;
   }
   if (!edConfirmDiscard()) return;
+  if (libLoadAbort) { try { libLoadAbort.abort(); } catch (e) {} libLoadAbort = null; }
+  const seq = ++libLoadSeq; // newest click wins; stale loads abort immediately (before local vs HTTP branch)
   if (s && Array.isArray(s._localFiles)) {
+    loadPillUi.done();
+    if (libBusyEl && libBusyEl !== el) { delete libBusyEl.dataset.busy; libBusyEl.style.opacity = ""; libBusyEl = null; }
     if (el) {
       if (libSelEl) libSelEl.classList.remove("sel");
       (libSelEl = el).classList.add("sel");
@@ -16076,17 +16415,15 @@ async function loadLibrarySong(s, el, o) {   // o.quiet: a failed load returns w
       chartIdx: o && typeof o.chartIdx === "number" ? o.chartIdx : undefined,
       autoPlay: !!(o && o.autoPlay),
     });
-    if (typeof swipeSync === "function") swipeSync();
+    if (seq === libLoadSeq && typeof swipeSync === "function") swipeSync();
     return;
   }
-  if (libLoadAbort) { try { libLoadAbort.abort(); } catch (e) {} }
   const ac = new AbortController();
   libLoadAbort = ac;
   const { signal } = ac;
   if (libBusyEl && libBusyEl !== el) { delete libBusyEl.dataset.busy; libBusyEl.style.opacity = ""; }
   libBusyEl = el || null;
   if (el) { el.dataset.busy = "1"; el.style.opacity = "0.55"; }
-  const seq = ++libLoadSeq; // newest click wins; stale loads abort immediately and exit
   const audKey = songAudioKey(s);
   if (typeof audio.cancelPrefetch === "function") audio.cancelPrefetch(audKey);
   const cachedSim = lruGet(simCache, s.sim);
@@ -16206,7 +16543,7 @@ async function loadLibrarySong(s, el, o) {   // o.quiet: a failed load returns w
     bgSetSongVideo(s.video || null, false);
     if (skinIsRandom()) { skin.pick = null; skinApply(); }
     if (typeof charSelectSongLoaded === "function") charSelectSongLoaded(s);   // a fighting theme's character select (84): a new song only
-    if (o && o.autoPlay && !app.editMode && typeof playWhenReady === "function" && !(typeof charSelectOpen === "function" && charSelectOpen())) {
+    if (o && o.autoPlay && !app.editMode && typeof playWhenReady === "function") {
       if (audio.now() >= audio.duration() - 0.01) audio.seek(audio.minTime());
       playWhenReady();
       setPlayBtn();
@@ -16216,7 +16553,11 @@ async function loadLibrarySong(s, el, o) {   // o.quiet: a failed load returns w
     if (seq !== libLoadSeq) return;
     if (!(o && o.quiet)) alert("Failed to load song: " + err.message);
   } finally {
-    if (seq === libLoadSeq) loadPillUi.done();
+    if (seq === libLoadSeq) {
+      loadPillUi.done();
+      if (audio.pending) audio.pending = false;
+      if (typeof refreshEnabled === "function") refreshEnabled();
+    }
     if (libLoadAbort === ac) libLoadAbort = null;
     if (libBusyEl === el) libBusyEl = null;
     if (libLoadingEntry === s && seq === libLoadSeq) libLoadingEntry = null;
@@ -17034,7 +17375,7 @@ async function serializeLocalSong(entry) {
     const buf = await readLocalFileBuffer(f);
     const sz = buf.byteLength || 0;
     bytes += sz;
-    const type = f.type || "application/octet-stream";
+    const type = (f.type && f.type !== "application/octet-stream") ? f.type : (typeof _mimeForName === "function" ? _mimeForName(f.name) : "application/octet-stream");
     files.push({
       name: f.name,
       relPath: typeof _fileRelPath === "function" ? _fileRelPath(f) : (f._relPath || f.webkitRelativePath || f.name),
@@ -17078,7 +17419,7 @@ function hydrateLocalSong(songRec, packName) {
     const raw = fr.data || fr.blob;
     if (!raw || !fr.name) continue;
     const f = new File([raw], fr.name, {
-      type: fr.type || "application/octet-stream",
+      type: (fr.type && fr.type !== "application/octet-stream") ? fr.type : (typeof _mimeForName === "function" ? _mimeForName(fr.name) : "application/octet-stream"),
       lastModified: fr.lastModified || 0,
     });
     if (fr.relPath) f._relPath = fr.relPath;
@@ -17729,7 +18070,7 @@ function meterBadges(s, scores) {
     const ty = `<span class="siType" title="keyboard chart (Etterna 4K): MinaCalc MSD, Etterna J4 timing">kb</span>`;
     const r = mods.rate || 1, at = Math.abs(r - 1) > 1e-6 ? ` at ${r.toFixed(2)}x` : "";
     const b = s.charts.map(c => {
-      const rec = scores[`${s.sim}|${c.difficulty}|${c.meter}`];
+      const rec = typeof bestForChart === "function" ? bestForChart(s, c, scores) : scores[`${s.sim}|${c.difficulty}|${c.meter}`];
       const v = chartMsd(c);
       if (v !== null && v > topV) { topV = v; top = c; }
       const cls = "mt msd d" + (DIFF_ORDER[c.difficulty] ?? 5) + (rec ? (rec.failed ? " fail" : " done") : "") + (v === null ? " pending" : "");
@@ -17743,7 +18084,7 @@ function meterBadges(s, scores) {
   }
   const pc = songTopChart(s), tg = pc ? chartTopTags(pc).map(([k]) => k).join(" · ") : "";
   return `<span class="siType" title="pad chart (dance pad / arrows): block meter">pad</span>` + s.charts.map(c => {
-    const rec = scores[`${s.sim}|${c.difficulty}|${c.meter}`];
+    const rec = typeof bestForChart === "function" ? bestForChart(s, c, scores) : scores[`${s.sim}|${c.difficulty}|${c.meter}`];
     const cls = "mt d" + (DIFF_ORDER[c.difficulty] ?? 5) + (rec ? (rec.failed ? " fail" : " done") : "");
     const g = rec ? gradeOfRecord(rec)[0] : "";
     const tt = chartTopTags(c).map(([k, p]) => `${k} p${p}`).join(", ");
@@ -18063,12 +18404,14 @@ function edReset() {
 }
 function edEnter() {
   edBindsLoad();
+  document.body.classList.add("editMode");
   $("editBar").hidden = false;
   rebuildChart();                         // turn mods off, mines visible
   if (app.chart) edSeekBeat(edCursorBeat());
   edSyncUi();
 }
 function edLeave() {
+  document.body.classList.remove("editMode");
   $("editBar").hidden = true;
   ed.tool = "tap"; ed.capturing = null; ed.keysOpen = false;
   ed.anchor = null; ed.mouse = null;
@@ -18575,6 +18918,7 @@ function settingsApply(obj, exact = false) { // -> number of entries written; ex
       else if (exact && !SETTINGS_MERGE_ONLY.includes(k)) localStorage.removeItem(k);
     } catch (e) {}
   }
+  if (typeof invalidateSongOffsets === "function") invalidateSongOffsets();
   return n;
 }
 // the scroll speed is the player's own last pick: a preset / backup / seed whose
@@ -18630,11 +18974,13 @@ function settingsStatus(text) {
 async function settingsExport() {
   const data = settingsCollect();
   const n = Object.keys(data).length;
-  try {
-    const r = await fetch("/api/settings", { method: "POST",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-    if (r.ok) { settingsStatus(`saved ${n} settings to ${(await r.json()).path}`); return; }
-  } catch (e) {} // no server (file://): hand the file to the browser instead
+  if (!window.SG_STATIC && location.protocol !== "file:") {
+    try {
+      const r = await fetch("/api/settings", { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      if (r.ok) { settingsStatus(`saved ${n} settings to ${(await r.json()).path}`); return; }
+    } catch (e) {} // no server (file://): hand the file to the browser instead
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   a.download = "player-settings.json";
@@ -20094,8 +20440,8 @@ function genSyncQuota(quota, caps) {
 }
 
 async function genRefreshQuota() {
-  if (document.body.classList.contains("guest") || document.body.classList.contains("demo")) return null;
-  if (location.protocol === "file:") return null;
+  if (window.SG_STATIC || document.body.classList.contains("guest") || document.body.classList.contains("demo")) return null;
+  if (!document.body.classList.contains("canGenerate") || location.protocol === "file:") return null;
   try {
     const r = await fetch("/api/generate/quota", { cache: "no-store" });
     if (!r.ok) return null;
@@ -20578,7 +20924,7 @@ async function genResume() {
 
 // paste a URL anywhere (not typing in a field) = fill the generate form
 document.addEventListener("paste", e => {
-  if (!document.body.classList.contains("hasLibrary") || document.body.classList.contains("demo") || document.body.classList.contains("guest")) return;   // demo/guest host: no URL paste generation
+  if (window.SG_STATIC || !document.body.classList.contains("canGenerate") || !document.body.classList.contains("hasLibrary") || document.body.classList.contains("demo") || document.body.classList.contains("guest")) return;   // demo/guest/static host: no URL paste generation
   if (e.target && /^(input|textarea|select)$/i.test(e.target.tagName)) return;
   const text = ((e.clipboardData || window.clipboardData).getData("text") || "").trim();
   if (!/^https?:\/\/\S+$/.test(text)) return;
@@ -20936,7 +21282,7 @@ const world = {
   still: () => skinActive() && !bgActive() && !mugenShowing(),   // a MUGEN stage (88) beats still art
   viz: () => viz.mode !== "off" && viz.intensity > 0.01,
   mugen: () => mugenShowing(),
-  any() { return this.video() || this.still() || this.viz() || this.mugen(); },
+  any() { return this.video() || this.still() || this.viz() || this.mugen() || milkActive(); },
 };
 function worldFrame(t, tim) {   // per frame: video sync + beat react, then the still (draws only when it moves)
   bgReact(t, tim);
@@ -21197,6 +21543,7 @@ function applyPalette(name, opts) {
   if (!colorsOnly) for (const fn of _palSwapHooks) fn(name, opts);
 }
 addEventListener("keydown", e => {
+  if ($("photoWarn") && !$("photoWarn").hidden) return;
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   if (app.editMode) return;                   // digits place notes in the editor
   if (e.target && /^(input|textarea|select)$/i.test(e.target.tagName)) return;
@@ -21611,6 +21958,10 @@ $("mixUpdate").addEventListener("click", () => {   // bake the current mix into 
  * The lead-in exists to absorb setup - this moves the wait inside it. */
 function playWhenReady() {
   if (typeof charSelectHold === "function" && charSelectHold()) return;   // the character select is open: the start waits for it (84)
+  if (typeof audio === "object" && audio && typeof audio.ensure === "function") {
+    const ctx = audio.ensure();
+    if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+  }
   if (document.body.classList.contains("drawerOpen") && typeof setupClose === "function") setupClose();
   if (typeof songPicker === "object" && songPicker && typeof songPicker.isOpen === "function" && songPicker.isOpen()) songPicker.close();
   if (document.body.classList.contains("libOpen")) document.body.classList.remove("libOpen");
@@ -21624,6 +21975,7 @@ function playWhenReady() {
     if (go.sub) clearTimeout(go.sub);
     if (gen !== audio.playGen) return;   // superseded by a newer play, or the user paused while the gate was waiting
     audio.gatePending = true;
+    setPlayBtn();
     const t0 = performance.now();
     const warm = () => {
       if (gen !== audio.playGen) return;   // pause invalidates this frame chain; a newer play owns its own chain
@@ -21638,6 +21990,7 @@ function playWhenReady() {
   };
   if (!bg.cur || v.readyState >= 3) { go(); return; }
   audio.gatePending = true;
+  setPlayBtn();
   perfEvent("video gate wait");
   v.addEventListener("canplay", go, { once: true });
   go.sub = setTimeout(go, 1500);   // cap: never hold the song hostage to a video
@@ -21738,7 +22091,7 @@ $("bgFile").addEventListener("change", () => {
 $("bgMilkFallback").addEventListener("change", () => {   // MilkDrop when the theme has no background (34)
   bg.milkFallback = $("bgMilkFallback").checked;
   milkGrpSync();   // its MilkDrop settings are the backdrop group's
-  bgSave();
+  bgSave(); bgApply();
 });
 $("bgDim").addEventListener("input", () => {
   bg.dim = +$("bgDim").value / 100;
@@ -22119,7 +22472,7 @@ const arcade = {
         <div class="arcLbl">options</div>
         <label class="arcOpt">on a fail <select id="arcFail"><option value="end"${fr === "end" ? " selected" : ""}>the set ends (cabinet)</option><option value="score"${fr === "score" ? " selected" : ""}>it just scores, the set goes on</option></select></label>
         <div class="arcDim">${arcEsc(R.name)} rules · judge ${mods.judgeLevel || 4} · offset ${Math.round(mods.offset * 1000)} ms · <span class="arcLink" data-cal>calibrate</span></div>
-        <div class="arcBtns"><button id="arcSongs" title="show the song library">songs</button><button id="arcStart" class="primary"${full ? "" : " disabled"}>start</button></div>
+        <div class="arcBtns"><button id="arcExit" type="button" title="Exit Arcade back to Standard play">exit</button><button id="arcSongs" title="show the song library">songs</button><button id="arcStart" class="primary"${full ? "" : " disabled"}>start</button></div>
         <div class="arcHint">${full ? hint("Enter", "start") : hint("↑ ↓", "library") + " · " + hint("Enter", "add")} · ${hint("Backspace", "remove the last")} · mode select = leave</div>`;
     } else if (s === "extra") {
       const x = cur || {}, k = this.results.findIndex(r => r && r.fcOk);
@@ -22143,13 +22496,17 @@ const arcade = {
         rs.map((r, i) => `<div><span class="arcDim">${r.extra ? "EX" : i + 1}</span><span>${arcEsc(r.title)} <span class="arcDim">${arcEsc(r.difficulty)} ${arcEsc(r.meter)}</span></span>` +
           `<b style="color:${r.color}">${arcEsc(r.grade)}</b><span>${arcEsc(r.text)}${r.auto ? ` <span class="arcDim">AUTOPLAY</span>` : ""}${r.fc ? ` <span class="arcDim">${arcEsc(r.fc)}</span>` : ""}</span></div>`).join("") +
         `</div>` + (total ? `<div class="arcDim arcTotal">${money ? "total" : "average"} <b>${total}</b> · best combo <b>${Math.max(0, ...rs.map(r => r.combo || 0))}</b></div>` : "") +
-        `<div class="arcBtns"><button id="arcAgain" class="primary">new set</button></div>` +
+        `<div class="arcBtns"><button id="arcExit" type="button" title="Exit Arcade back to Standard play">exit</button><button id="arcAgain" class="primary">new set</button></div>` +
         `<div class="arcHint">${hint("Enter", "new set")} · mode select = leave</div>`;
     }
     scr.innerHTML = `<div class="arcCard">${h}</div>`;
   },
   key(e) {   // capture phase: arcade's menu keys win over free play's
     if (!this.on()) return;
+    if (document.body.classList.contains("pickerOpen") || document.body.classList.contains("drawerOpen")
+        || (typeof milkBr !== "undefined" && milkBr.open)
+        || ($("keysPanel") && !$("keysPanel").hidden)
+        || ($("photoWarn") && !$("photoWarn").hidden)) return;
     const tag = e.target && e.target.tagName;
     if (tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && !["range", "checkbox", "button", "file"].includes(e.target.type))) return;   // search box, initials, the tray's selects
     const enter = e.code === "Enter" || e.code === "NumpadEnter", esc = e.code === "Escape", s = this.state;
@@ -22223,6 +22580,7 @@ $("arcScreen").addEventListener("click", e => {
   else if (d.up !== undefined) arcade.move(+d.up, -1);
   else if (d.dn !== undefined) arcade.move(+d.dn, 1);
   else if (b.id === "arcStart") arcade.start();
+  else if (b.id === "arcExit") { const pm = $("playMode"); if (pm) { pm.value = "play"; pm.dispatchEvent(new Event("change", { bubbles: true })); } else arcade.leave("play"); }
   else if (b.id === "arcSongs") libSet(true);   // the library hidden (lib-toggle) or the narrow drawer closed: show it
   else if (b.id === "arcGo" && arcade.state === "extra") arcade.go("load");
   else if (b.id === "arcAgain") arcade.menu("start");
@@ -22307,9 +22665,11 @@ function milkPersist() {
   } catch (e) {}
 }
 function milkRestore() {
+  milk._hadSaved = false;
   try {
     const v = JSON.parse(localStorage.getItem(MILK_KEY));
     if (!v) return;
+    milk._hadSaved = true;
     if (typeof v.cat === "string") milk.cat = v.cat;
     if (typeof v.preset === "string") milk.preset = v.preset;
     if (["lock", "song", "cycle"].includes(v.mode)) milk.mode = v.mode;
@@ -22320,6 +22680,14 @@ function milkRestore() {
     if (["favs", "all"].includes(v.shufflePool)) milk.shufflePool = v.shufflePool;
     if (v.favOnly === true) milk.shufflePool = "favs";   // migration: the drawer's old "favs only" checkbox is FAV now (2026-10-29)
   } catch (e) {}
+}
+function milkApplyIndex(idx) {
+  milk.cats = (idx && idx.categories) || {};
+  if (window.SG_STATIC && !milk._hadSaved && !milk.favs.length && idx && Array.isArray(idx.favs)) {
+    milk.favs = idx.favs.filter(x => typeof x === "string" && milkKnown(x));
+    milkFavsUnblock();
+  }
+  milkFillCats();
 }
 
 async function milkFetchIndex() {
@@ -22335,6 +22703,7 @@ async function milkFetchIndex() {
 }
 function milkLoad() {   // engine + preset index, once; resolves false when unavailable
   if (milk.loading) return milk.loading;
+  milk._loadBusy = true;
   milk.loading = (async () => {
     if (!window.butterchurn) {
       await new Promise((res, rej) => {
@@ -22349,8 +22718,7 @@ function milkLoad() {   // engine + preset index, once; resolves false when unav
     if (!bc || typeof bc.createVisualizer !== "function") throw new Error("butterchurn API missing");
     milk.bc = bc;
     const idx = await milkFetchIndex();
-    milk.cats = idx.categories || {};
-    milkFillCats();
+    milkApplyIndex(idx);
     // generated link-skip list (tools/gen_milk_skip_list.mjs); optional - 404 = no list. Awaited: the
     // first automatic pick must not land on a link-broken preset (a blocked favourite included)
     await fetch(sgUrl("/milkpresets/link-skip.json")).then(r => r.ok ? r.json() : null).then(j => {
@@ -22365,6 +22733,8 @@ function milkLoad() {   // engine + preset index, once; resolves false when unav
     milk.failed = true; milk.loading = null;
     viz.mode = "off"; vizSave(); vizSyncUi();
     return false;
+  }).finally(() => {
+    milk._loadBusy = false;
   });
   return milk.loading;
 }
@@ -22743,6 +23113,7 @@ async function milkPlay(id, blend, opts) {   // id = "cat/name"; opts.user = pic
   const allow = () => milkActive() || (warm && !!bg.milkFallback && !bgWantedUrl() && !milk.failed && !liteOn());
   if (!allow()) return;
   milk._busyPlay = seq;
+  let retry = false;
   try {
     if (!(await milkLoad())) return;
     if (seq !== milk._playSeq || !allow()) return;
@@ -22756,9 +23127,8 @@ async function milkPlay(id, blend, opts) {   // id = "cat/name"; opts.user = pic
     } else {
       const r = await fetch(sgUrl(`/milkpresets/${encodeURIComponent(cat)}/${encodeURIComponent(name)}.json`));
       if (!r.ok) {
-        if (!(opts && opts.user) && !(opts && opts._fallback) && seq === milk._playSeq && allow()) {
-          milkRandom(0, { warm, _fallback: true });
-        }
+        if (!(opts && opts.user) && !milk.favs.includes(id)) milk.skipsStatic.add(id);
+        if (!(opts && opts.user) && !(opts && opts._fallback) && seq === milk._playSeq && allow()) retry = true;
         return;
       }
       const raw = await r.json();
@@ -22791,9 +23161,13 @@ async function milkPlay(id, blend, opts) {   // id = "cat/name"; opts.user = pic
     milkFavSync(); milkHudSync(); if (!warm || milkActive()) milkHudFlash(); milkPersist(); milkQNoteSync();
   } catch (e) {
     console.warn("milkdrop preset failed:", id, e.message);
+    milk._watch = null;
+    if (!(opts && opts.user) && id && !milk.favs.includes(id)) milk.skipsStatic.add(id);
+    if (!(opts && opts.user) && !(opts && opts._fallback) && seq === milk._playSeq && allow()) retry = true;
   } finally {
     if (milk._busyPlay === seq) milk._busyPlay = 0;
   }
+  if (retry) milkRandom(0, { warm, _fallback: true });
 }
 function milkKnown(id) {   // still in the preset index (always true before the index loads)
   const i = id.indexOf("/");
@@ -23133,6 +23507,7 @@ function milkBrToggle(open) {
     if (milkBr.tab !== "all") milkBr.chip = null;
   }
   milkBrRender();
+  if (typeof pauseGlassSync === "function") pauseGlassSync();
 }
 
 // real-failure probe: sample right after render (drawImage copy keeps the
@@ -23297,12 +23672,13 @@ function milkFrame() {   // backdrop driver, called every frame from worldFrame 
   }
   if (!milkActive()) {
     if (milk._on) milkHide();
-    if (bg.milkFallback && !milk.vis && !milk.loading && !milk._busyPlay) milkWarm();
+    if (bg.milkFallback && !milk.vis && !milk._loadBusy && !milk._busyPlay) milkWarm();
     return;
   }
   if (milk.failed) { cv.style.opacity = 0; return; }
   if (!milk.vis) {
-    if (!milk.loading && !milk._busyPlay) {   // first activation: restore the pick or go random
+    if (!milk._loadBusy && !milk._busyPlay) {   // first activation: restore the pick or go random
+      if (!Object.keys(milk.cats).length) { if (!milk.loading) milkLoad(); return; }
       const cand = milk.cur || (milk.cat && milk.preset ? milk.cat + "/" + milk.preset : null);
       const id = cand && milkKnown(cand) ? cand : null;
       if (id) milkPlay(id, 0); else milkRandom(0);
@@ -23530,7 +23906,18 @@ $("mbList").addEventListener("click", e => {   // row = play now; heart = favour
   const u = e.target.closest("[data-unbreak]");
   if (u) { milkUnbreak(u.dataset.unbreak); return; }
   const r = e.target.closest(".mbRow");
-  if (r) { milkBrToggle(false); milkPlay(r.dataset.id, null, { user: true }); }
+  if (r) {
+    const id = r.dataset.id;
+    milkBrToggle(false);
+    if (!milkActive() && !(typeof liteOn === "function" && liteOn())) {
+      bg.mode = "milkdrop";
+      if ($("bgSel")) $("bgSel").value = "milkdrop";
+      if (typeof bgSave === "function") bgSave();
+      if (typeof bgApply === "function") bgApply();
+      milkGrpSync();
+    }
+    milkPlay(id, null, { user: true });
+  }
 });
 $("mbResetBroken").addEventListener("click", milkResetAuto);
 window.addEventListener("keydown", e => {
@@ -23550,10 +23937,10 @@ $("milkQual").value = milk.qUser;
 milkGrpSync();
 milkHudSync();
 milkFetchIndex().then(idx => {   // populate the drawer without loading the engine
-  milk.cats = idx.categories || {};
-  milkFillCats();
+  milkApplyIndex(idx);
   milkFavSync();
   milkHudSync();
+  if (milkBr.open) milkBrRender();
 }).catch(() => {});   // standalone without presets: selects stay empty, mode falls back on activation
 // One-time photosensitivity / seizure warning (wording mirrors the README
 // block). Shown on first launch only; dismissal persists in localStorage.
@@ -25415,7 +25802,7 @@ function tfxEmitBase(P, x, y, scale, noteFill, layer) {
     const sp = (P.speed[0] + Math.random() * (P.speed[1] - P.speed[0])) * scale;
     const ci = Math.floor(Math.random() * P.colors.length);
     const col = tfxColor(P.colors[ci], noteFill, P.shape === "card" || P.shape === "suit" ? Math.floor(Math.random() * 4) : ci);
-    p.on = true; p.layer = layer | 0; p.th = curPalette; p.hit = tfxHitCol;   // a hit burst's lane (-1: not a hit burst)   // the theme that owns the sprite: it dies with that theme (tfxStep)
+    p.on = true; p.layer = layer | 0; p.th = typeof themeVisualId === "function" ? themeVisualId() : curPalette; p.hit = tfxHitCol;   // a hit burst's lane (-1: not a hit burst)   // the theme that owns the sprite: it dies with that theme (tfxStep)
     p.x = x + (Math.random() - 0.5) * P.jitter * scale * 2; p.y = y + (Math.random() - 0.5) * P.jitter * scale * 2;
     p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
     p.g = P.gravity * scale; p.drag = P.drag;
@@ -25448,13 +25835,14 @@ function tfxTick() {   // one physics step per display frame, whichever loop (fi
 }
 function tfxStep(dt) {
   let live = 0;
+  const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette;
   for (let i = 0; i < tfxP.length; i++) {
     const p = tfxP[i];
     if (!p.on) continue;
     p.age += dt;
     // a theme swap ends the old theme's particles: each one carries a sprite baked by that theme (gta's bills,
     // smoke and sparks at the receptors kept flying in the next theme for up to ~1 s, R-0098)
-    if (p.age >= p.life || p.th !== curPalette) { p.on = false; continue; }
+    if (p.age >= p.life || p.th !== vid) { p.on = false; continue; }
     live++;
     if (p.age < 0) continue;
     const k = Math.exp(-p.drag * dt);
@@ -25466,11 +25854,12 @@ function tfxStep(dt) {
 }
 function tfxDrawLayer(g, layer, ox, oy, hits) {   // ox/oy: layer origin in device-independent viewport px; hits: true = only
   let drew = 0;                                  // hit bursts, false = everything but, undefined = all
+  const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette;
   for (let i = 0; i < tfxP.length; i++) {
     const p = tfxP[i];
     if (!p.on || p.layer !== layer) continue;
     if (hits !== undefined && (p.hit >= 0) !== hits) continue;
-    if (p.th !== curPalette) { p.on = false; continue; }   // the swap frame draws before the next tfxStep
+    if (p.th !== vid) { p.on = false; continue; }   // the swap frame draws before the next tfxStep
     if (p.age < 0) continue;
     const u = p.age / p.life;
     let a = p.late ? (u < 0.6 ? 1 : (1 - u) / 0.4) : 1 - u * u;
@@ -26588,10 +26977,11 @@ function eggMeterFallback(t, p) {
   if (fl > 64 && typeof tfxEmit === "function") tfxEmit(burst, Math.max(24, fl * 0.45), h * 0.48, unit, null, 1);
   if (w - fr > 64 && typeof tfxEmit === "function") tfxEmit(burst, Math.min(w - 24, fr + (w - fr) * 0.55), h * 0.48, unit, null, 1);
   if (typeof tfxSound === "function") tfxSound("milestone");
-  const thDef = typeof themeDef === "function" ? themeDef(curPalette) : {};
-  const shout = (thDef && thDef.text && thDef.text.milestone) || (curPalette ? curPalette + " bonus" : "bonus burst");
+  const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette;
+  const thDef = typeof themeDef === "function" ? themeDef(vid) : {};
+  const shout = (thDef && thDef.text && thDef.text.milestone) || (vid ? vid + " bonus" : "bonus burst");
   eggToastShow(shout);
-  eggMeter.fired.push({ id: curPalette + ":spark", m: p.m, at: t, ok: true, gap: eggMeterGapAt(t), reduceFlash: !!mods.reduceFlash, seen: true, fallback: true });
+  eggMeter.fired.push({ id: vid + ":spark", m: p.m, at: t, ok: true, gap: eggMeterGapAt(t), reduceFlash: !!mods.reduceFlash, seen: true, fallback: true });
 }
 function eggMeterTap(key, broke) {   // every judged tap (22 registerTap)
   if (!eggMeterLive()) return;
@@ -26623,7 +27013,8 @@ function eggMeterFire(t) {
   const p = m.pending.shift(); m.lastFireAt = now;
   if (liteOn() || tfxMode() === "off") { m.suppressed++; return; }
   const tried = p.tried || [];
-  const ok = e => e.theme === curPalette && e.kind === "egg" && !e.noAuto && !/:stage-/.test(e.id) && (!e.needs || e.needs === "song") && !tried.includes(e.id);
+  const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette;
+  const ok = e => e.theme === vid && e.kind === "egg" && !e.noAuto && !/:stage-/.test(e.id) && (!e.needs || e.needs === "song") && !tried.includes(e.id);
   const allList = themeEvents.list().filter(ok);
   const fresh = allList.filter(e => !m.recentIds.includes(e.id));
   const list = (fresh.length ? fresh : allList).slice();
@@ -26664,9 +27055,9 @@ const EGG_SKIN = ["backgroundColor", "backgroundImage", "backgroundSize", "backg
   "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor", "borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius",
   "boxShadow", "backdropFilter"];
 function eggGaugeSkin() {
-  const G = eggGauge, now = performance.now();
-  if (G.pal !== curPalette) {
-    G.pal = curPalette; G.palAt = now; G.skin = 0;
+  const G = eggGauge, now = performance.now(), vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette;
+  if (G.pal !== vid) {
+    G.pal = vid; G.palAt = now; G.skin = 0;
     if (G.el) for (const p of EGG_SKIN) G.el.style[p] = "";
   }
   const want = now - G.palAt >= 700 || now < G.palAt ? 2 : 1;
@@ -27750,6 +28141,17 @@ function sceneSync() {   // add/remove the canvas as the theme + backdrop allow 
     scene.cv.classList.toggle("on", want);
     scene.cv.classList.toggle("stageFront", stage);
     if (!want && scene.g) scene.g.clearRect(0, 0, scene.cv.width, scene.cv.height);   // no stale theme pixels when a stage takes over
+  }
+  if (!want) {
+    document.documentElement.classList.remove("sfFight", "sfFightP", "sfTake");
+    if (typeof gtWreckSync === "function") gtWreckSync();
+    else {
+      document.documentElement.classList.remove("gtWrecked");
+      const gtw = document.getElementById("gtWreck");
+      if (gtw) gtw.classList.remove("on");
+    }
+    if (typeof smellyStop === "function") smellyStop();
+    if (typeof dcatStop === "function") dcatStop();
   }
   scene.on = want;
   scene.stage = stage;
@@ -31607,6 +32009,11 @@ function setupHelpFill() {
 }
 function setupGo(name, revealId) {
   if (typeof songPicker === "object" && songPicker && songPicker.isOpen()) songPicker.close();
+  if (document.body.classList.contains("libOpen")) {
+    if (typeof libSet === "function") libSet(false);
+    else document.body.classList.remove("libOpen");
+  }
+  if (typeof charSelectIsOpen === "function" && charSelectIsOpen() && typeof charSelectClose === "function") charSelectClose("setup");
   const canonical = PAGE_ALIASES[name] || name;
   const pages = setupPages();
   const pg = pages.find(p => p.dataset.page === canonical) || $("setupHome");
@@ -31690,7 +32097,21 @@ document.addEventListener("pointerdown", e => {
   if (document.body.classList.contains("drawerOpen")) {
     if (!t || !t.closest("#barDrawer, #topbar, #photoWarn")) setupClose();
   }
+  if (document.body.classList.contains("libOpen")) {
+    if (!t || !t.closest("#library, #topbar, #photoWarn, #barDrawer, #arcScreen")) {
+      if (typeof libSet === "function") libSet(false);
+      else document.body.classList.remove("libOpen");
+      if (typeof pauseGlassSync === "function") pauseGlassSync();
+    }
+  }
 }, { passive: true });
+if ($("libCloseBtn")) {
+  $("libCloseBtn").addEventListener("click", () => {
+    if (typeof libSet === "function") libSet(false);
+    else document.body.classList.remove("libOpen");
+    if (typeof pauseGlassSync === "function") pauseGlassSync();
+  });
+}
 window.addEventListener("resize", () => { if (document.body.classList.contains("drawerOpen")) setupPlace(); });
 setupHelpFill();
 
@@ -36213,7 +36634,7 @@ function smellyTick() {
       }
     }
   }
-  if (curPalette !== "disassembler") { smellyStop(); return; }
+  if (curPalette !== "disassembler" || (typeof sceneWant === "function" && !sceneWant())) { smellyStop(); return; }
   if (live) SMELLY.raf = requestAnimationFrame(smellyTick);
 }
 function smellyKick() { if (!SMELLY.raf) SMELLY.raf = requestAnimationFrame(smellyTick); }
@@ -36222,6 +36643,7 @@ function smellyStop() {
   for (const id of ["disSmelly", "disBonk"]) { const e = document.getElementById(id); if (e) { e.style.display = "none"; e.style.opacity = "0"; } }
   if (SMELLY.fig) SMELLY.fig.done = true; if (SMELLY.code) SMELLY.code.done = true;
 }
+if (typeof onPaletteSwap === "function") onPaletteSwap(id => { if (id !== "disassembler") smellyStop(); });
 function smellyEgg(kind, why, li) {   // li: the saying (SMELLY_LINES index) a cheat picked; none = random
   if (curPalette !== "disassembler") return false;
   const now = performance.now();
@@ -54382,7 +54804,8 @@ function tcNatural() {
   // the guard: 20 s idle on the song select (nothing played in this run yet, or no song loaded)
   if (!audio.playing && !judged && !resOn && !tc.guardDone && idle >= 20000 && now - tc.playAt >= 20000) { tc.guardDone = true; tcEgg("guard", { natural: true }); }
 }
-onPaletteSwap(id => { document.documentElement.classList.toggle("tcLanes", curPalette === TC_ID); if (id === TC_ID) { tc.themeAt = tcNow(); tc.guardDone = false; } });
+{ const syncTcLanes = id => { const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette; document.documentElement.classList.toggle("tcLanes", vid === TC_ID); if ((id || vid) === TC_ID) { tc.themeAt = tcNow(); tc.guardDone = false; } };
+  syncTcLanes(); onPaletteSwap(syncTcLanes); }
 
 /* ------------------------------ the results card ------------------------------ */
 // the mission rank scroll: the run's grade mapped to a ninja rank (generic words), the run's own numbers, the ink seal
@@ -54714,8 +55137,16 @@ function scMines(on) {
 function scAutoplay() {   // autoplay on / off; mid-run without a tally reset (the run stays one run, not ranked)
   if (app.editMode || (typeof arcade === "object" && arcade.on())) return;   // an arcade set has no autoplay (leave it from the mode select)
   const on = !app.demoMode;
-  if (scRunLive()) { ui.playMode.value = on ? "auto" : "play"; app.playMode = !on; app.demoMode = on; updateScoreBox(); }
-  else { ui.playMode.value = on ? "auto" : "play"; ui.playMode.dispatchEvent(new Event("change", { bubbles: true })); }
+  const val = on ? "auto" : "play";
+  if (scRunLive()) {
+    if (typeof clearAllInputs === "function") clearAllInputs();
+    ui.playMode.value = val;
+    const mpm = $("modPlayMode"); if (mpm) mpm.value = val;
+    if ($("contCtl")) $("contCtl").hidden = !on;
+    app.playMode = !on; app.demoMode = on; updateScoreBox();
+  } else {
+    ui.playMode.value = val; ui.playMode.dispatchEvent(new Event("change", { bubbles: true }));
+  }
 }
 function scPractice() {   // practice loop on the current section (4 measures from the one playing) / off
   if (!app.chart) return;
@@ -54977,17 +55408,19 @@ function scRun(b) {
   if (!a) return false;
   const live = scRunLive();
   try { a.apply(b.p); } catch (e) { scToast(scName(b) + ": " + e.message); return true; }
-  if (a.score && live && scRunLive()) scUnrank(a.score);   // after apply: a rules / judge change restarts the tally first
+  if (a.score && live) scUnrank(a.score);   // after apply: rules/judge changes reset played, so use the pre-apply live flag
   scToast(a.toast ? a.toast(b.p) : scName(b));
   return true;
 }
 const scLaneCode = code => !!scLaneOf(code);
 function scKeyDown(e) {
+  if ($("photoWarn") && !$("photoWarn").hidden) return;
+  const tg = e.target, tag = tg && tg.tagName;
+  const typing = tag === "TEXTAREA" || (tag === "INPUT" && !["range", "checkbox", "button", "file", "radio"].includes(tg.type)) || (tg && tg.isContentEditable);
+  if (typing) return;
   if (typeof scCapture !== "undefined" && scCapture) { if (typeof scCaptureKey === "function") scCaptureKey(e); return; }
   if (!scBinds.length || e.repeat || app.editMode) return;
   if (bindCapture >= 0 || bindPending || (typeof scPend !== "undefined" && scPend)) return;   // a capture / conflict prompt is open
-  const tg = e.target, tag = tg && tg.tagName;
-  if (tag === "TEXTAREA" || (tag === "INPUT" && !["range", "checkbox", "button", "file", "radio"].includes(tg.type)) || (tg && tg.isContentEditable)) return;
   if (BIND_MODIFIERS.test(e.code) || scLaneCode(e.code)) return;
   const k = scCombo(e.code, e), b = scBinds.find(x => x.k === k);
   if (!b) return;
@@ -55091,6 +55524,8 @@ function scStart() {
   scArm(); scRender();
 }
 function scCaptureKey(e) {   // a keydown while the capture waits (scKeyDown, capture phase)
+  const tg = e.target, tag = tg && tg.tagName;
+  if (tag === "TEXTAREA" || (tag === "INPUT" && !["range", "checkbox", "button", "file", "radio"].includes(tg.type)) || (tg && tg.isContentEditable)) return;
   if ($("keysPanel").hidden || bindCapture >= 0 || bindPending) { scCapture = null; clearTimeout(scCapT); scRender(); scKeyDown(e); return; }
   e.preventDefault(); e.stopImmediatePropagation();
   if (e.repeat || !e.code) return;
@@ -55547,7 +55982,7 @@ function chSheetFire(id, variant) {
  *    chrome overlays the field (receptors at 13 %, 21), a one-row icon top
  *    bar, the song card a slim bottom line that a tap expands (below).
  */
-const mob = { tapId: null, x: 0, y: 0, t: 0, moved: 0, wasHidden: false, verdict: null, at: -1e9 };
+const mob = { tapId: null, x: 0, y: 0, t: 0, moved: 0, wasHidden: false, wasMenuOpen: false, verdict: null, at: -1e9 };
 const MOB_MENU_SEL = "#topbar, #hud, #barDrawer, #library, #songPicker, #quickDock, #results .card, #milkBrowser, #editBar, #genPanel, #photoWarn, " +
   "button, a, input, select, textarea, summary, label, [role=button], .songItem";
 function mobMenuOpen() {
@@ -55574,7 +56009,7 @@ addEventListener("pointerdown", e => {
   if (e.pointerType === "mouse") return;
   if (typeof touchPlayOwnsPoint === "function" && touchPlayOwnsPoint(e)) return;
   mob.tapId = e.pointerId; mob.x = e.clientX; mob.y = e.clientY; mob.t = performance.now();
-  mob.moved = 0; mob.wasHidden = uiHiddenState; mob.verdict = null;
+  mob.moved = 0; mob.wasHidden = uiHiddenState; mob.wasMenuOpen = mobMenuOpen(); mob.verdict = null;
 }, { capture: true, passive: true });
 addEventListener("pointermove", e => {
   if (e.pointerId !== mob.tapId) return;
@@ -55590,19 +56025,24 @@ addEventListener("pointerup", e => {
   const now = performance.now(), d = Math.max(mob.moved, Math.hypot(e.clientX - mob.x, e.clientY - mob.y));
   mob.at = now;
   const tgt0 = e.target && e.target.closest ? e.target : null;
-  if (tgt0 && tgt0.closest("#fsExitBtn, #setupClose, #spClose, #mbClose, #kpClose")) { mob.verdict = "tap"; return; }
+  if (tgt0 && tgt0.closest("#fsExitBtn, #setupClose, .spClose, #spClose, #mbClose, #kpClose, #libCloseBtn")) { mob.verdict = "tap"; return; }
   if (d > 10 || now - mob.t > 450) { mob.verdict = "drag"; return; }
-  if (mob.wasHidden) { mob.verdict = "reveal"; pokeUi(); return; }   // bring the chrome back; the click is swallowed below
+  if (mob.wasHidden) {
+    if (tgt0 && tgt0.closest("#touchPauseBtn, #miniHudToggle, #cheatsFab, #milkHud.flashing button, #milkHud.flash button")) { mob.verdict = "tap"; return; }
+    mob.verdict = "reveal"; pokeUi(); return;   // bring the chrome back; the click is swallowed below
+  }
   mob.verdict = "tap";
   if (!uiTouchMq.matches || app.editMode) return;
   const tgt = e.target && e.target.closest ? e.target : null;
   if (tgt && tgt.closest(MOB_MENU_SEL)) return;   // a control or a menu: its own click handles it
+  if (mob.wasMenuOpen) { mob.verdict = "field"; if (mobMenuOpen()) mobCloseMenus(); return; }   // tap away closed an open menu: never toggle chrome on the same tap
   if (mobMenuOpen()) { mob.verdict = "field"; mobCloseMenus(); return; }   // tap away: closes open menu even while paused
   if (!audio.playing) return;
   mob.verdict = "field";
   setUiHidden(!uiHiddenState);
 }, { capture: true, passive: true });
 addEventListener("click", e => {   // a touch's click only counts after a real tap on a control
+  if (!e.isTrusted) return;
   if (performance.now() - mob.at > 800 || mob.verdict === "tap" || mob.verdict === null) return;
   e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
 }, true);
@@ -56153,21 +56593,23 @@ function touchMountSetupRow() {
       const origPause = audio.pause;
       audio.pause = function () {
         const r = origPause.apply(this, arguments);
-        touchClearAll();
+        if (typeof clearAllInputs === "function") clearAllInputs(); else touchClearAll();
         touchSync();
         return r;
       };
     }
   }
   if (typeof onShowResults === "function") {
-    onShowResults({ before: () => { touchClearAll(); touchSync(); } });
+    onShowResults({ before: () => { if (typeof clearAllInputs === "function") clearAllInputs(); else touchClearAll(); touchSync(); } });
   }
-  if ($("playMode")) $("playMode").addEventListener("change", () => { touchClearAll(); touchSync(); });
+  if ($("playMode")) $("playMode").addEventListener("change", () => { if (typeof clearAllInputs === "function") clearAllInputs(); else touchClearAll(); touchSync(); });
   if ($("modReduceFlash")) $("modReduceFlash").addEventListener("change", touchSync);
-  window.addEventListener("blur", () => { touchClearAll(); touchSync(); });
-  window.addEventListener("pagehide", () => { touchClearAll(); touchSync(); });
+  window.addEventListener("blur", () => { if (typeof clearAllInputs === "function") clearAllInputs(); else touchClearAll(); touchSync(); });
+  window.addEventListener("pagehide", () => { if (typeof clearAllInputs === "function") clearAllInputs(); else touchClearAll(); touchSync(); });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden || document.visibilityState === "hidden") touchClearAll();
+    if (document.hidden || document.visibilityState === "hidden") {
+      if (typeof clearAllInputs === "function") clearAllInputs(); else touchClearAll();
+    }
     touchSync();
   });
   window.addEventListener("resize", () => { tp.layoutKey = ""; touchSync(); });
@@ -57792,8 +58234,9 @@ function mgsNatural() {
   // the box: 20 s idle on the song select (nothing played in this run yet, or no song loaded)
   if (!audio.playing && !judged && !resOn && !mg.boxDone && idle >= 20000 && now - mg.playAt >= 20000 && !mgsEggBusy()) { mg.boxDone = true; mgsEgg("box", { natural: true }); }
 }
-onPaletteSwap(id => { document.documentElement.classList.toggle("mgLanes", curPalette === MG_ID); if (id === MG_ID) { mg.themeAt = mgsNow(); mg.boxDone = false; }
-  else { const e = CV2.egg; if (e && e.theme === MG_ID && e.art === "ladder") e.dur = Math.min(e.dur, (performance.now() - e.t0) / 1000); } });   // a theme swap ends the climb (swapping back never resumes it)
+{ const syncMgLanes = id => { const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette; document.documentElement.classList.toggle("mgLanes", vid === MG_ID); if ((id || vid) === MG_ID) { mg.themeAt = mgsNow(); mg.boxDone = false; }
+    else { const e = CV2.egg; if (e && e.theme === MG_ID && e.art === "ladder") e.dur = Math.min(e.dur, (performance.now() - e.t0) / 1000); } };   // a theme swap ends the climb (swapping back never resumes it)
+  syncMgLanes(); onPaletteSwap(syncMgLanes); }
 
 /* ------------------------------ the results card ------------------------------ */
 // the debrief: the run's grade mapped to an animal code name of our own (worst to best), the run's own numbers, the
@@ -59468,7 +59911,7 @@ function sfNatural() {
   const idle = now - Math.max(sx.inputAt, sx.chartAt, sx.playAt, sx.themeAt);
   if (!audio.playing && c && !judged && !resOn && sx.tauntChart !== c && idle >= 5000 && !sfEggBusy()) { sx.tauntChart = c; sfEgg("taunt", { natural: true }); }
 }
-onPaletteSwap(id => { if (id === SF_ID) sx.themeAt = sfNow(); else { sfContStop(); document.documentElement.classList.remove("sfFight", "sfTake"); sfSuperPhoneShakeDom(false); } try { sfSync(); } catch (e) {} });
+onPaletteSwap(id => { if (id === SF_ID) sx.themeAt = sfNow(); else { sfContStop(); document.documentElement.classList.remove("sfFight", "sfFightP", "sfTake"); sfSuperPhoneShakeDom(false); } try { sfSync(); } catch (e) {} });
 
 /* ------------------------------ the results card ------------------------------ */
 // the winner's card: the call (YOU WIN / YOU LOSE / TIME OVER / NO CONTEST), the winner's line (ours), the fight's
@@ -61484,13 +61927,23 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     if (typeof mods === "object") {
       const feel = sv => sv < 350 ? "Slow" : sv < 550 ? "Med" : sv < 750 ? "Fast" : "Hyper";
       if (sp && spOut) {
+        const mainSp = qs("speed");
         const sv = +mods.speed || 450;
-        if (+sp.value !== sv) sp.value = String(sv);
         const mode = mods.speedMode || "C";
         const base = mode === "X" ? (sv / 100).toFixed(2) + "x" : (mode === "M" ? "M" : "C") + sv;
+        const syncSlider = sl => {
+          if (!sl) return;
+          if (mainSp) {
+            if (sl.min !== mainSp.min) sl.min = mainSp.min;
+            if (sl.max !== mainSp.max) sl.max = mainSp.max;
+            if (sl.step !== mainSp.step) sl.step = mainSp.step;
+          }
+          if (+sl.value !== sv) sl.value = String(sv);
+        };
+        syncSlider(sp);
         spOut.textContent = mode === "X" ? base : `${base} · ${feel(sv)}`;
         const pgSp = qs("pgSpeed"), pgOut = qs("pgSpeedOut");
-        if (pgSp && +pgSp.value !== sv) pgSp.value = String(sv);
+        syncSlider(pgSp);
         if (pgOut) pgOut.textContent = mode === "X" ? base : `${base} · ${feel(sv)}`;
       }
       if (vEl && vOut) {
@@ -61547,11 +62000,20 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     if (playing && hasChart) pauseGlassArmed = true;
     const resOn = !!(qs("results") && qs("results").classList.contains("on"));
     const setupOn = document.body.classList.contains("drawerOpen");
+    const libOn = document.body.classList.contains("libOpen");
     const pickerOn = typeof songPicker === "object" && songPicker && typeof songPicker.isOpen === "function" && songPicker.isOpen();
+    const milkBrOn = !!(typeof milkBr !== "undefined" && milkBr.open) || !!(qs("milkBrowser") && !qs("milkBrowser").hidden);
+    const swOn = !!(qs("swSlicer") && !qs("swSlicer").hidden);
+    const arcOn = !!(qs("arcScreen") && !qs("arcScreen").hidden);
+    const cheatOn = !!(qs("cheatPanel") && !qs("cheatPanel").hidden);
+    const nxOn = !!(qs("nxPanel") && !qs("nxPanel").hidden);
+    const rmOn = !!(qs("remoteCard") && !qs("remoteCard").hidden);
+    const kpOn = !!(qs("keysPanel") && !qs("keysPanel").hidden);
+    const csOn = typeof charSelectIsOpen === "function" && charSelectIsOpen();
     const ghostOn = document.body.classList.contains("ghostMode");
     const editOn = typeof app === "object" && app && !!app.editMode;
     const warnOn = !!(qs("photoWarn") && !qs("photoWarn").hidden);
-    const show = hasChart && !playing && pauseGlassArmed && !resOn && !setupOn && !pickerOn && !ghostOn && !editOn && !warnOn;
+    const show = hasChart && !playing && pauseGlassArmed && !resOn && !setupOn && !libOn && !pickerOn && !milkBrOn && !swOn && !arcOn && !cheatOn && !nxOn && !rmOn && !kpOn && !csOn && !ghostOn && !editOn && !warnOn;
     pg.hidden = !show;
     if (show) {
       const tEl = qs("pgTitle");
@@ -61564,10 +62026,11 @@ tfx.id = null;   // recompile any spec compiled before these names were register
   function pauseGlassInit() {
     const pg = qs("pauseGlass");
     if (!pg) return;
-    const res = qs("pgResume"), rst = qs("pgRestart"), sng = qs("pgSongs"), stg = qs("pgStage"), sp = qs("pgSpeed"), mainSp = qs("speed");
+    const res = qs("pgResume"), rst = qs("pgRestart"), sng = qs("pgSongs"), stp = qs("pgSetup"), stg = qs("pgStage"), sp = qs("pgSpeed"), mainSp = qs("speed");
     if (res) res.addEventListener("click", () => { const pb = qs("playBtn"); if (pb && !pb.disabled) pb.click(); });
     if (rst) rst.addEventListener("click", () => { if (typeof restartChart === "function") restartChart(); pauseGlassSync(); });
     if (sng) sng.addEventListener("click", () => { pg.hidden = true; if (typeof songPicker === "object" && songPicker) songPicker.open(); });
+    if (stp) stp.addEventListener("click", () => { pg.hidden = true; if (typeof setupGo === "function") setupGo("play"); });
     if (stg) stg.addEventListener("click", () => {
       const th = typeof curPalette === "string" ? curPalette : "";
       if (typeof themeEvents === "object" && themeEvents && typeof themeEvents.stepStage === "function") {
@@ -61705,6 +62168,10 @@ tfx.id = null;   // recompile any spec compiled before these names were register
     if (playBtn) playBtn.addEventListener("click", async () => {
       const pick = qsPickStarter();
       if (!pick || typeof loadLibrarySong !== "function") return;
+      if (typeof audio === "object" && audio && typeof audio.ensure === "function") {
+        const ctx = audio.ensure();
+        if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+      }
       playBtn.disabled = true;
       try {
         await loadLibrarySong(pick.song, null, { chartIdx: pick.chartIdx, autoPlay: true });
@@ -62219,6 +62686,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
         for (const row of pg.querySelectorAll(".mpRow")) {
           if (!canMugen && row.closest(".mugenOnly")) continue;
           if (milkHidden && row.closest("#milkGrp")) continue;
+          if ((window.SG_STATIC || document.body.classList.contains("staticMode")) && row.closest("#makeSec, #labSec, #presetSec")) continue;
           const lbl = (row.querySelector(":scope > span") || {}).textContent || "";
           const help = (row.querySelector(".sHelp") || {}).textContent || "";
           const sec = (row.closest(".sSec") && row.closest(".sSec").querySelector(".sSecT") || {}).textContent || (page === "mix" ? "parts" : "");
@@ -63064,7 +63532,7 @@ themeEvents.provide((id, def) => {
     setPreviewUi("Loading preview...", 0, false);
     try {
       pvAudio.volume = 0;
-      pvAudio.src = s.audio;
+      pvAudio.src = typeof sgUrl === "function" ? sgUrl(s.audio) : s.audio;
     } catch (e) {
       setPreviewUi("Preview unavailable", 0, false);
       pv.state = "idle";
@@ -63250,7 +63718,7 @@ themeEvents.provide((id, def) => {
       const badges = el("div", "spRowBadges");
       const cs = Array.isArray(s.charts) ? s.charts.slice(0, 6) : [];
       for (const c of cs) {
-        const rec = scores[`${s.sim}|${c.difficulty}|${c.meter}`];
+        const rec = typeof bestForChart === "function" ? bestForChart(s, c, scores) : scores[`${s.sim}|${c.difficulty}|${c.meter}`];
         const ord = DIFF_ORD[c.difficulty] ?? 5;
         const val = s.mode === "keyboard" && typeof chartMsd === "function" && chartMsd(c) !== null
           ? chartMsd(c).toFixed(1) : String(c.meter || "?");
@@ -63317,7 +63785,7 @@ themeEvents.provide((id, def) => {
       const img = document.createElement("img");
       img.className = "spBannerImg";
       img.alt = (s.title || "Song") + " banner";
-      img.src = s.banner;
+      img.src = typeof sgUrl === "function" ? sgUrl(s.banner) : s.banner;
       img.addEventListener("error", () => ui.bannerBox.replaceChildren(makeFallbackBanner()), { once: true });
       ui.bannerBox.replaceChildren(img);
     } else {
@@ -63365,7 +63833,7 @@ themeEvents.provide((id, def) => {
         card.appendChild(el("div", "spDcTags", tagsTxt));
       }
 
-      const rec = scores[`${s.sim}|${c.difficulty}|${c.meter}`];
+      const rec = typeof bestForChart === "function" ? bestForChart(s, c, scores) : scores[`${s.sim}|${c.difficulty}|${c.meter}`];
       if (rec) {
         const gr = typeof gradeOfRecord === "function" ? gradeOfRecord(rec)[0] : "";
         const txt = (rec.failed ? "FAIL " : gr + " ") + rec.pct.toFixed(1) + "%" + (rec.fc ? " (" + rec.fc + ")" : "");
@@ -63443,6 +63911,10 @@ themeEvents.provide((id, def) => {
     } else if (pm && pm.value === "auto") {
       pm.value = "play"; pm.dispatchEvent(new Event("change", { bubbles: true }));
     }
+    if (typeof audio === "object" && audio && typeof audio.ensure === "function") {
+      const ctx = audio.ensure();
+      if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+    }
     const instant = typeof isSongPreloaded === "function" && isSongPreloaded(s);
     ui.playBtn.disabled = true;
     try {
@@ -63482,11 +63954,8 @@ themeEvents.provide((id, def) => {
     randBtn.addEventListener("click", () => {
       if (!st.filtered.length) return;
       const idx = Math.floor(Math.random() * st.filtered.length);
-      selectIndex(idx, true);
-      if (ui.list) {
-        const row = ui.list.children[idx];
-        if (row && row.scrollIntoView) row.scrollIntoView({ block: "center", behavior: "smooth" });
-      }
+      selectSongIndex(idx, true);
+      ensureSelVisible();
     });
     const addBtn = el("button", "spHeadBtn spAddBtn", "+ Add Songs");
     addBtn.type = "button";
@@ -63610,7 +64079,12 @@ themeEvents.provide((id, def) => {
 
   function open(opts) {
     if (typeof setupClose === "function" && document.body.classList.contains("drawerOpen")) setupClose();
-    if (typeof audio === "object" && audio && audio.playing) audio.pause();
+    document.body.classList.remove("libOpen");
+    if (typeof charSelectClose === "function") charSelectClose();
+    if (typeof audio === "object" && audio && (audio.playing || audio.gatePending)) {
+      audio.pause();
+      if (typeof setPlayBtn === "function") setPlayBtn();
+    }
     document.body.classList.remove("ghostMode");
     if (typeof ghostSync === "function") ghostSync();
     buildUi();
@@ -63632,6 +64106,7 @@ themeEvents.provide((id, def) => {
     st.open = true;
     host.hidden = false;
     document.body.classList.add("pickerOpen");
+    if (typeof pauseGlassSync === "function") pauseGlassSync();
     refreshList(true);
     setTimeout(() => { if (ui.search) ui.search.focus(); }, 20);
   }
@@ -63643,6 +64118,7 @@ themeEvents.provide((id, def) => {
     stopPreview();
     host.hidden = true;
     document.body.classList.remove("pickerOpen");
+    if (typeof pauseGlassSync === "function") pauseGlassSync();
   }
 
   if (typeof audio === "object" && audio) {
@@ -66064,7 +66540,8 @@ function gbpNatural() {
 // a swap does no layout read: the window's edges are arithmetic (set here, in the swap's own style change), and the panel
 // fit that reads rects runs at the next frame's start, right after syncLayout's own read (16) has laid the swap out: its
 // reads cost nothing there and its writes, if any, ride that frame's style pass.
-onPaletteSwap(id => { document.documentElement.classList.toggle("gbLanes", curPalette === GBP_ID); gbpLanesWin(); if (curPalette === GBP_ID) gbpLanes.due = true; if (id === GBP_ID) { gbp.themeAt = gbpNow(); gbp.tradeDone = false; gbpIdleWarm(); } });
+{ const syncGbLanes = id => { const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette; document.documentElement.classList.toggle("gbLanes", vid === GBP_ID); gbpLanesWin(); if (vid === GBP_ID) gbpLanes.due = true; if ((id || vid) === GBP_ID) { gbp.themeAt = gbpNow(); gbp.tradeDone = false; gbpIdleWarm(); } };
+  syncGbLanes(); onPaletteSwap(syncGbLanes); }
 const _gbpSync0 = syncLayout;
 syncLayout = function () { const r = _gbpSync0.apply(this, arguments); if (gbpLanes.due) { gbpLanes.due = false; gbpLanesFit(true); } return r; };
 // the art for this window size built in idle time once the theme is on (a slice per idle callback, never inside a frame)
@@ -66324,7 +66801,7 @@ function hudClearFit() {
   const sl = hid ? fl - gl - 12 : app._fieldL - gl - 8, sr = hid ? W - fr - gr - 8 : st.clientWidth - app._fieldL - app._fieldW - gr - 8;
   // the score tally: the full box right-aligned 12 px in from the stage's right edge; compact when it meets the clear zone
   const sc = document.getElementById("scoreBox"), compact = body.classList.contains("hudCompact");
-  if (sc && !compact && !body.classList.contains("phonePortrait")) { const q = sc.getBoundingClientRect(); if (q.width > 0) hudClear.natW = q.width; }
+  if (sc && !compact && !body.classList.contains("phonePortrait") && !body.classList.contains("phoneLandscape")) { const q = sc.getBoundingClientRect(); if (q.width > 0) hudClear.natW = q.width; }
   const sbRight = SX + st.clientWidth - 12, clearR = fr + Math.max(J ? J[1] : 0, 0, hudClear.combo) + HUD_CLEAR_GAP;
   const wantCompact = sbRight - hudClear.natW < clearR;
   // the compact box (fixed to the viewport's top right corner): under a theme's own top band, and inside a device
@@ -66358,7 +66835,7 @@ function hudClearFit() {
   // the play readout: its gutter (the dock runs 18 px from the edge to 36 px short of the field) or the band above the receptors
   const L = app.layout || {}, stTop = st.getBoundingClientRect().top, recTop = stTop + (L.recY || 0) - (L.laneW || 0) * 0.55;
   const recLow = (L.recY || 0) > st.clientHeight * 2 / 3;   // the receptor row in the bottom third (reverse, reverse snake)
-  const dockTop = !body.classList.contains("phonePortrait") && fl - 54 < HUD_DOCK_MIN
+  const dockTop = !body.classList.contains("phonePortrait") && !body.classList.contains("phoneLandscape") && fl - 54 < HUD_DOCK_MIN
     && (recLow || (!body.classList.contains("scrollRev") && recTop - 8 >= HUD_DOCK_BAND));
   // the phone's compact readout (02: top-left, chrome hidden) stays in the band over the life bar and the receptors: a
   // theme that lets its chart / stage credits wrap (banjo's and ptr's signs, <= 600 px) grew it to 117 px on a 412x915
@@ -66612,18 +67089,20 @@ function lyricMotionCalm() {
 function lyricResolvedStyle() {
   const req = mods.lyricStyle || "auto";
   if (req !== "auto" && LYRIC_STYLES.includes(req)) return req;
-  return THEME_LYRIC_MAP[curPalette] || "kinetic";
+  const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette;
+  return THEME_LYRIC_MAP[vid] || "kinetic";
 }
 
 function lyricStyleSync() {
   const bar = ui.lyricBar;
+  const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette;
   const st = lyricResolvedStyle();
-  lyrState.theme = curPalette;
+  lyrState.theme = vid;
   lyrState.reqStyle = mods.lyricStyle || "auto";
   lyrState.style = st;
   if (!bar) return st;
   if (bar.dataset.style !== st) bar.dataset.style = st;
-  if (bar.dataset.theme !== curPalette) bar.dataset.theme = curPalette;
+  if (bar.dataset.theme !== vid) bar.dataset.theme = vid;
   return st;
 }
 
@@ -70036,8 +70515,8 @@ function csLayout(W, H, n, o) {
 /** the band the screen may use: below the top bar when it overlaps the stage, above any visible chip low on the stage */
 function csBand(r) {
   let top = 0, bottom = r.height;
-  const tb = $("topbar"); if (tb && !document.body.classList.contains("uiHidden")) { const q = tb.getBoundingClientRect(); if (q.height && q.bottom > r.top && q.top < r.top + 4) top = Math.max(top, q.bottom - r.top); }
-  for (const id of ["autoBadge", "scoreBox", "playDock", "miniHud"]) {
+  const tb = $("topbar"); if (tb && !document.body.classList.contains("uiHidden")) { const q = tb.getBoundingClientRect(); if (q.height && q.bottom > r.top && q.top < r.top + 48) top = Math.max(top, q.bottom - r.top); }
+  for (const id of ["autoBadge", "scoreBox", "playDock", "miniHud", "hud", "quickDock"]) {
     const el = $(id); if (!el || el.hidden || !el.offsetParent) continue;
     const q = el.getBoundingClientRect(); if (!q.width || !q.height || getComputedStyle(el).visibility === "hidden" || +getComputedStyle(el).opacity === 0) continue;
     if (q.top - r.top > r.height * 0.6 && q.left < r.right && q.right > r.left) bottom = Math.min(bottom, q.top - r.top - 4);
@@ -70513,7 +70992,7 @@ charSelectSkin("gm", {
   const sel = $("csSel"), sec = $("csSecSel"), now = $("csOpenNow");
   if (sel) { sel.value = csOnSetting() ? "on" : "off"; sel.addEventListener("change", () => { csLS(CS_KEY, sel.value === "off" ? "off" : "on"); if (sel.value === "off") csClose("setting"); }); }
   if (sec) { sec.value = String(csSecs()); sec.addEventListener("change", () => csLS(CS_SEC_KEY, String(+sec.value || 8))); }
-  if (now) now.addEventListener("click", () => { const ok = charSelectOpen("manual"); now.title = ok ? "" : "load a song on sf / kof / mvc2 / gm first"; });
+  if (now) now.addEventListener("click", () => { if (typeof setupClose === "function") setupClose(); const ok = charSelectOpen("manual"); now.title = ok ? "" : "load a song on sf / kof / mvc2 / gm first"; });
 })();
 /** the black box's view: { open, state, theme, cursor, cells: [{id, kind, x, y}] (viewport centres), pick (stored), seats, opp, you,
  *  boss (lit), countdownHeld (a song start waits while it is open), playHeld (a start was asked for), secs, perf } */
@@ -70553,6 +71032,7 @@ function csDbg() {
 }
 window.charSelectState = charSelectState;
 window.charSelectOpen = charSelectOpen;
+window.charSelectClose = how => csClose(how || "cancel");
 /* ===================== THE CAST v2 (D 2026-10-30 / 10-31: R-0039, R-0041, R-0044) ======================
  * Four members join the shared cast (54 castRegister), each with a portrait and its OWN fighting sprites (castRegister
  * fight: one 64 x 64 pixel sprite per sf pose: stance punch kick throw uppercut block hit down win; facing right, the
@@ -71331,7 +71811,7 @@ function dcatDraw(C, t) {
 }
 function dcatTick() {
   DCAT.raf = 0;
-  if (curPalette !== "disassembler") { dcatStop(); return; }
+  if (curPalette !== "disassembler" || (typeof sceneWant === "function" && !sceneWant())) { dcatStop(); return; }
   const now = performance.now();
   const Q = DCAT.pending;   // fired with a theme switch: the panes come on a frame or two later
   if (Q && !Q.retry && (Object.keys(dcatPanes()).length || now > Q.until)) {
@@ -71369,6 +71849,7 @@ function dcatStop() {
   if (DCAT.raf) cancelAnimationFrame(DCAT.raf); DCAT.raf = 0; DCAT.pending = null;
   if (DCAT.cur) DCAT.cur.done = true; dcatHide();
 }
+if (typeof onPaletteSwap === "function") onPaletteSwap(id => { if (id !== "disassembler") dcatStop(); });
 function dcatFire(id, why, extra) {   // extra: { v: Deborah's variant index, palm: Smelly comes next (he facepalms) }
   if (curPalette !== "disassembler" || !DCAT_GAGS[id]) return false;
   DCAT.count[id] = (DCAT.count[id] || 0) + 1; DCAT.extra = extra || null;
@@ -76274,7 +76755,8 @@ function ptrNatural() {
   const idle = now - Math.max(ptx.inputAt, ptx.themeAt || 0), E = cv2EggNow(PT_ID);
   if (!audio.playing && !judged && !resOn && !ptx.micDone && idle >= 15000 && now - ptx.playAt >= 15000 && !(E && E.t < E.e.dur - 0.2)) { ptx.micDone = true; ptrEgg("mic-check", { natural: true }); }
 }
-onPaletteSwap(id => { document.documentElement.classList.toggle("ptLanes", curPalette === PT_ID); if (id === PT_ID) { ptx.themeAt = ptrNow(); ptx.micDone = false; } });
+{ const syncPtLanes = id => { const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette; document.documentElement.classList.toggle("ptLanes", vid === PT_ID); if ((id || vid) === PT_ID) { ptx.themeAt = ptrNow(); ptx.micDone = false; } };
+  syncPtLanes(); onPaletteSwap(syncPtLanes); }
 
 /* ------------------------------ the results card ------------------------------ */
 // the grade card in the rank meter's style: the final rank sticker, the teacher's comment bubble, the cast as an
@@ -78478,7 +78960,8 @@ function gmNatural() {
   const idle = now - Math.max(GMD.inputAt, GMD.themeAt || 0), E = cv2EggNow(GM_ID);
   if (!audio.playing && !judged && !resOn && !GMD.checkDone && idle >= 15000 && now - GMD.playAt >= 15000 && !(E && E.t < E.e.dur - 0.2)) { GMD.checkDone = true; gmEgg("soundcheck", { natural: true }); }
 }
-onPaletteSwap(id => { document.documentElement.classList.toggle("gmLanes", curPalette === GM_ID); if (curPalette !== GM_ID) gmPillCls(false); if (id === GM_ID) { GMD.themeAt = gmNow(); GMD.checkDone = false; } });
+{ const syncGmLanes = id => { const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette; document.documentElement.classList.toggle("gmLanes", vid === GM_ID); if (vid !== GM_ID) gmPillCls(false); if ((id || vid) === GM_ID) { GMD.themeAt = gmNow(); GMD.checkDone = false; } };
+  syncGmLanes(); onPaletteSwap(syncGmLanes); }
 
 /* ------------------------------ the results card ------------------------------ */
 const gmRealFc = () => !!(typeof fcNow === "function" && !(app.judge && app.judge.unranked) && fcNow());
@@ -80247,7 +80730,8 @@ function bjNatural() {
   // the nap: the song paused mid-play for 3 s, no input
   if (!audio.playing && app.chart && judged && !resOn && !bjx.pauseDone && now - Math.max(bjx.pauseAt, bjx.inputAt, bjx.themeAt || 0) >= 3000) { bjx.pauseDone = true; bjEgg("nap", { natural: true }); }
 }
-onPaletteSwap(id => { document.documentElement.classList.toggle("bjLanes", curPalette === BJ_ID); if (id === BJ_ID) bjx.themeAt = bjNow(); });
+{ const syncBjLanes = id => { const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette; document.documentElement.classList.toggle("bjLanes", vid === BJ_ID); if ((id || vid) === BJ_ID) bjx.themeAt = bjNow(); };
+  syncBjLanes(); onPaletteSwap(syncBjLanes); }
 function bjWarm(w, h) {   // the menus' prewarm: the front art at the sizes play asks for
   const room = bjRoom(w, h), J = [], phone = BJ_PHONE(w);
   BANJO_RUNGS.forEach((r, ri) => J.push(() => bjSign(r, ri, Math.round(Math.max(18, Math.min(46, h * 0.04)) * (0.7 + 0.45 * r.sz)), Math.round(Math.min(room - 16, 480)))));
@@ -80780,7 +81264,7 @@ tfx.id = null;   // recompile any spec compiled before these names were register
 if (!["auto", "on", "off"].includes(mods.lite)) mods.lite = "off";
 function liteOn() {   // the switch every gate reads (cheap: a class test)
   const v = typeof mods === "object" && mods ? mods.lite : "off";
-  return v === "on" || (v === "auto" && !!document.body && (document.body.classList.contains("phonePortrait") || document.body.classList.contains("phoneLandscape")));
+  return v === "on" || (v === "auto" && !!document.body && document.body.classList.contains("phonePortrait"));
 }
 function liteLayout() { return liteOn() && document.body.classList.contains("phonePortrait"); }
 const LITE_ROW_H = 28, LITE_LINE_H = 4, LITE_TITLE_MIN = 64;
@@ -80794,7 +81278,10 @@ function liteSync() {   // the mod or the phone test changed: classes, the layer
   if (on === lite.on) return;
   lite.on = on;
   if (typeof sceneSync === "function") sceneSync();
+  if (on && typeof milkHide === "function") milkHide();
+  if (typeof vizSyncUi === "function") vizSyncUi();
   if (typeof tfxWarm !== "undefined") tfxWarm.key = "";   // re-plan the prewarm (lite plans no scene units)
+  if (typeof tfxWarmPlan === "function") tfxWarmPlan();
   if (typeof hudClearSoon === "function") hudClearSoon(0, false);
 }
 function liteSet(v) {
@@ -82845,7 +83332,8 @@ function gtNatural() {
   // the cruise: the song paused mid-play for 3 s, no input (never over an egg already running: a restart re-fades it from zero)
   if (!audio.playing && app.chart && judged && !resOn && !gtx.pauseDone && now - Math.max(gtx.pauseAt, gtx.inputAt, gtx.themeAt || 0) >= 3000 && !cv2EggNow(GT_ID)) { gtx.pauseDone = true; gtEgg("cruise", { natural: true }); }
 }
-onPaletteSwap(id => { document.documentElement.classList.toggle("gtLanes", curPalette === GT_ID); if (id === GT_ID) gtx.themeAt = gtNow(); if (typeof gtWreckSync === "function") gtWreckSync(); });
+{ const syncGtLanes = id => { const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette; document.documentElement.classList.toggle("gtLanes", vid === GT_ID); if ((id || vid) === GT_ID) gtx.themeAt = gtNow(); if (typeof gtWreckSync === "function") gtWreckSync(); };
+  syncGtLanes(); onPaletteSwap(syncGtLanes); }
 function gtWarm(w, h) {   // the menus' prewarm: the front art at the sizes play asks for
   const room = gtRoom(w, h), J = [];
   GTA_RUNGS.forEach((r, ri) => J.push(() => gtSign(r, ri, Math.round(Math.max(20, Math.min(50, h * 0.045)) * (0.7 + 0.45 * r.sz)), Math.round(Math.min(room - 16, 480)))));
@@ -82913,7 +83401,12 @@ function gtWreckEl() {
   return e;
 }
 function gtWreckSync() {
-  const on = gtOn() && !!app.failed && !!app.chart && !document.getElementById("results").classList.contains("on");
+  let on = false;
+  try {
+    on = gtOn() && !!app.failed && !!app.chart && !document.getElementById("results").classList.contains("on") && (typeof sceneWant !== "function" || sceneWant());
+  } catch (e) {
+    return;   // called from an earlier boot script before 93-fx-gta initializes TDZ bindings
+  }
   if (on) gtx.failKey = gtSongKey();
   if (on !== gtx.wreck.on) { gtx.wreck.on = on; if (on) gtx.wreck.t0 = performance.now(); gtWreckEl().classList.toggle("on", on); document.documentElement.classList.toggle("gtWrecked", on); }
 }
@@ -84273,7 +84766,8 @@ function xmNatural() {
   xmx.wasPlaying = audio.playing;
   if (!audio.playing && app.chart && judged && !resOn && !xmx.pauseDone && now - Math.max(xmx.pauseAt, xmx.inputAt, xmx.themeAt || 0) >= 3000) { xmx.pauseDone = true; xmEgg("knock", { natural: true }); }
 }
-onPaletteSwap(id => { document.documentElement.classList.toggle("xmLanes", curPalette === XM_ID); if (id === XM_ID) xmx.themeAt = xmNow(); });
+{ const syncXmLanes = id => { const vid = typeof themeVisualId === "function" ? themeVisualId() : curPalette; document.documentElement.classList.toggle("xmLanes", vid === XM_ID); if ((id || vid) === XM_ID) xmx.themeAt = xmNow(); };
+  syncXmLanes(); onPaletteSwap(syncXmLanes); }
 
 /* ------------------------------ the results card: THE PRESENT ------------------------------ */
 const XMAS_GIFTS = {
@@ -84521,7 +85015,8 @@ tfx.id = null;   // recompile any spec compiled before these names were register
  * Hooks: tswOn(), tswInStrip(y), tswStep(d). */
 const tsw = { x: 0, y: 0, lx: 0, ly: 0, t: 0, ok: false };
 const TSW_SKIP = "input[type=range], input[type=text], input[type=search], input[type=number], textarea, [contenteditable=true], [role=slider], " +
-  "#barDrawer, #library, #milkBrowser, #results .card, #editBar, #genPanel, #cheatPanel, #swSlicer, #photoWarn";
+  "#barDrawer, #library, #milkBrowser, #results .card, #editBar, #genPanel, #cheatPanel, #swSlicer, #photoWarn, " +
+  "#csCv, #pauseGlass, #arcScreen, #nxPanel, #remoteCard, #qsCard, #touchPauseBtn, #quickDock";
 function tswOn() { return !!(uiTouchMq.matches && mods.swipeTheme !== false); }
 function tswInStrip(y) {
   const L = app.layout;
@@ -84596,7 +85091,11 @@ function tswChipSpot(w, h) {
 addEventListener("touchstart", e => {
   if (e.touches.length !== 1) { tsw.ok = false; return; }   // a second finger: not this gesture
   const p = e.touches[0], tg = e.target && e.target.closest ? e.target : null;
-  tsw.ok = tswOn() && !app.editMode && !mobMenuOpen() && !(tg && tg.closest(TSW_SKIP)) && tswInStrip(p.clientY);
+  const blocked = document.body.classList.contains("pickerOpen")
+    || (typeof charSelectIsOpen === "function" && charSelectIsOpen())
+    || (document.body.classList.contains("phoneLandscape") && tg && tg.closest("#topbar"))
+    || (typeof touchCanPlay === "function" && touchCanPlay() && typeof touchTopGuardY === "function" && p.clientY >= touchTopGuardY());
+  tsw.ok = tswOn() && !app.editMode && !mobMenuOpen() && !blocked && !(tg && tg.closest(TSW_SKIP)) && tswInStrip(p.clientY);
   tsw.x = tsw.lx = p.clientX; tsw.y = tsw.ly = p.clientY; tsw.t = performance.now();
 }, { capture: true, passive: true });
 addEventListener("touchmove", e => {

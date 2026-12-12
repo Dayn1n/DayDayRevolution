@@ -1,8 +1,8 @@
-/* DayDayRevolution static PWA Service Worker (cache daydayrev-cfb255b933dc) */
+/* DayDayRevolution static PWA Service Worker (cache daydayrev-37959ce18f05) */
 "use strict";
 
 const CACHE_PREFIX = "daydayrev-";
-const CACHE_NAME = "daydayrev-cfb255b933dc";
+const CACHE_NAME = "daydayrev-37959ce18f05";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -18,7 +18,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await Promise.all(
-        PRECACHE_URLS.map((u) => cache.add(u).catch(() => null))
+        PRECACHE_URLS.map((u) => cache.add(new Request(u, { cache: "reload" })).catch(() => null))
       );
     }).then(() => self.skipWaiting())
   );
